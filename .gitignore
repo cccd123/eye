@@ -2,5 +2,8 @@
 models/qwen3-1.7b/
 models/bge-m3/pytorch_model.bin
 models/bge-m3/onnx/model.onnx_data
-models/bge-m3/pytorch_model.bin
-models/bge-m3/onnx/model.onnx_data
+glasses/pulled/
+glasses/platform-tools/
+vector_db/gateway-*/
+test_output/gateway/
+scripts/__pycache__/

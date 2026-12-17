@@ -23,3 +23,6 @@ glasses/probe_result.txt
 server/python_path.txt
 server/llm_api.json
 server/certs/
+server/gateway_runtime/
+server/.env
+server/.env.*

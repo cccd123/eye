@@ -72,7 +72,7 @@ class _Base:
         msgs = qa.build_messages(p, artifact, context, question, history)
         raw = self.chat(msgs, temperature=0.3)
         if qa.is_echo(raw, context):
-            print(f"↻ 回答在照抄资料，换严格提示重试：{raw[:40]}…")
+            print("回答与资料重复，使用严格提示重试一次")
             msgs = qa.build_messages(p, artifact, context, question, history, strict=True)
             raw = self.chat(msgs, temperature=0.6)
         text = qa.finalize(raw, p["max_chars"] + 30)
@@ -215,7 +215,7 @@ class RealEngine(_Base):
             self._asr_error = f"{type(e).__name__}: {e}"
             print("❌ 语音识别加载失败：", self._asr_error)
 
-    def transcribe(self, audio_bytes: bytes) -> str:
+    def transcribe(self, audio_bytes: bytes, filename="recording.wav", content_type="audio/wav") -> str:
         self._load_asr()
         if not self._asr:
             raise RuntimeError(f"语音识别不可用：{self._asr_error}")
@@ -276,7 +276,7 @@ class MockEngine(_Base):
     def artifact_names(self):
         return [{"name": n, "has_image": n in self.demo} for n in self.names]
 
-    def transcribe(self, audio_bytes: bytes) -> str:
+    def transcribe(self, audio_bytes: bytes, filename="recording.wav", content_type="audio/wav") -> str:
         return "这件文物是什么年代的"
 
     async def tts_save(self, text, voice, path):
@@ -309,4 +309,9 @@ class MockEngine(_Base):
 
 
 def create_engine():
-    return MockEngine() if config.MOCK else RealEngine()
+    if config.MOCK:
+        return MockEngine()
+    if config.BACKEND == "gateway":
+        from gateway_engine import GatewayEngine
+        return GatewayEngine()
+    return RealEngine()

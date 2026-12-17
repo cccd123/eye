@@ -24,33 +24,133 @@ main.py - 博物馆智能讲解眼镜 后端API服务
   WS   /ws                   APP 实时接收眼镜的问答结果
   GET  /api/health, /api/personas
 """
-import io, time, uuid
+import asyncio, io, time, uuid
 from collections import deque
 from typing import Optional
 from urllib.parse import quote
 
 from fastapi import FastAPI, File, Form, UploadFile, HTTPException, WebSocket, WebSocketDisconnect, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, RedirectResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from PIL import Image
 
 import config
 from personas import PERSONAS
 import qa
 from engine import create_engine, prune_dir
+from gateway_client import GatewayError, request_budget
 
 config.describe()
 engine = create_engine()
 
-app = FastAPI(title="博物馆智能讲解眼镜 API", version="2.0.0")
+app = FastAPI(title="博物馆智能讲解眼镜 API", version="2.2.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 app.mount("/audio", StaticFiles(directory=str(config.AUDIO_DIR)), name="audio")
 app.mount("/captures", StaticFiles(directory=str(config.CAPTURE_DIR)), name="captures")
 if config.APP_DIR.exists():
     app.mount("/app", StaticFiles(directory=str(config.APP_DIR), html=True), name="app")
+
+
+_gateway_slot = asyncio.Semaphore(1)
+_MODEL_PATHS = {"/api/ask", "/api/asr", "/api/recognize", "/api/explain", "/api/speak"}
+
+
+@app.exception_handler(GatewayError)
+async def gateway_error(request, error):
+    return JSONResponse({"detail": str(error), "upstream_status": error.upstream_status},
+                        status_code=error.status_code,
+                        headers={"Retry-After": "3"} if error.status_code == 503 else {})
+
+
+_BODY_LIMITS = {"/api/ask": 49 * 1024 * 1024, "/api/asr": 33 * 1024 * 1024,
+                "/api/recognize": 17 * 1024 * 1024,
+                "/api/explain": 64 * 1024, "/api/speak": 64 * 1024}
+_GATEWAY_REQUEST_SECONDS = 80
+
+
+class ModelRequestMiddleware:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["path"] not in _MODEL_PATHS:
+            return await self.app(scope, receive, send)
+        gateway = config.BACKEND == "gateway"
+        if gateway:
+            try:
+                await asyncio.wait_for(_gateway_slot.acquire(), timeout=0.05)
+            except TimeoutError:
+                return await JSONResponse({"detail": "本项目正在处理上一条模型请求，请稍后重试"},
+                    status_code=503, headers={"Retry-After": "3"})(scope, receive, send)
+        started = False
+
+        async def tracked_send(message):
+            nonlocal started
+            if message["type"] == "http.response.start":
+                started = True
+            await send(message)
+
+        async def process():
+            limit = _BODY_LIMITS[scope["path"]]
+            headers = dict(scope["headers"])
+            length = headers.get(b"content-length")
+            if length is not None:
+                try:
+                    size = int(length)
+                except ValueError:
+                    return await JSONResponse({"detail": "无效的 Content-Length"}, status_code=400)(scope, receive, send)
+                if size < 0:
+                    return await JSONResponse({"detail": "无效的 Content-Length"}, status_code=400)(scope, receive, send)
+                if size > limit:
+                    return await JSONResponse({"detail": "上传总量过大"}, status_code=413)(scope, receive, send)
+            body = bytearray()
+            while True:
+                message = await receive()
+                if message["type"] == "http.disconnect":
+                    return
+                if len(body) + len(message.get("body", b"")) > limit:
+                    return await JSONResponse({"detail": "上传总量过大"}, status_code=413)(scope, receive, send)
+                body.extend(message.get("body", b""))
+                if not message.get("more_body", False):
+                    break
+            pending = True
+
+            async def replay():
+                nonlocal pending
+                if pending:
+                    pending = False
+                    content = bytes(body)
+                    body.clear()
+                    return {"type": "http.request", "body": content, "more_body": False}
+                return await receive()
+
+            await self.app(scope, replay, tracked_send)
+
+        try:
+            if gateway:
+                with request_budget(75):
+                    async with asyncio.timeout(_GATEWAY_REQUEST_SECONDS):
+                        await process()
+            else:
+                await process()
+        except TimeoutError:
+            if not started:
+                await JSONResponse({"detail": "处理超时，请稍后重试"}, status_code=504)(scope, receive, send)
+        finally:
+            if gateway:
+                _gateway_slot.release()
+
+
+app.add_middleware(ModelRequestMiddleware)
+
+
+async def _run_model(function, *args):
+    if config.BACKEND == "gateway":
+        return await asyncio.to_thread(function, *args)
+    return await run_in_threadpool(function, *args)
 
 
 @app.get("/", include_in_schema=False)
@@ -110,10 +210,24 @@ async def ws_endpoint(ws: WebSocket):
 
 
 # ═════════════════════════ ★ 一站式问答 ═════════════════════════
+async def _read_upload(upload, limit):
+    data = await upload.read(limit + 1)
+    if len(data) > limit:
+        raise HTTPException(413, "上传文件过大")
+    if not data:
+        raise HTTPException(422, "上传文件为空")
+    return data
+
+
 async def _read_image(upload: UploadFile):
-    data = await upload.read()
+    data = await _read_upload(upload, 16 * 1024 * 1024)
     try:
-        img = Image.open(io.BytesIO(data)).convert("RGB")
+        img = Image.open(io.BytesIO(data))
+        if img.width * img.height > 20_000_000:
+            raise HTTPException(413, "图片像素超过 2000 万，请缩小后重试")
+        img = img.convert("RGB")
+    except HTTPException:
+        raise
     except Exception:
         raise HTTPException(400, "图片格式错误")
     name = f"{uuid.uuid4().hex}.jpg"
@@ -125,8 +239,8 @@ async def _read_image(upload: UploadFile):
 async def ask(request: Request,
               image: Optional[UploadFile] = File(None),
               audio: Optional[UploadFile] = File(None),
-              question: str = Form(""),
-              artifact_name: str = Form(""),
+              question: str = Form("", max_length=800),
+              artifact_name: str = Form("", max_length=200),
               persona: str = Form(""),
               device_id: str = Form(DEFAULT_DEVICE),
               source: str = Form("glasses"),
@@ -152,7 +266,7 @@ async def ask(request: Request,
     if image is not None and image.filename:
         img, cap = await _read_image(image)
         capture_url = f"/captures/{cap}"
-        name, confidence = await run_in_threadpool(engine.recognize, img)
+        name, confidence = await _run_model(engine.recognize, img)
         timing["recognize"] = round(time.time() - t0, 2)
         if name and confidence >= config.CONFIDENCE_THRESHOLD:
             artifact = name
@@ -166,16 +280,19 @@ async def ask(request: Request,
 
     if audio is not None and audio.filename:
         t = time.time()
-        raw = await audio.read()
+        raw = await _read_upload(audio, 32 * 1024 * 1024)
         try:
-            question = await run_in_threadpool(engine.transcribe, raw)
-        except Exception as e:
-            raise HTTPException(503, str(e))
+            question = await _run_model(engine.transcribe, raw, audio.filename, audio.content_type)
+        except GatewayError:
+            raise
+        except Exception:
+            raise HTTPException(503, "语音识别不可用，请检查服务器语音模型") from None
         timing["asr"] = round(time.time() - t, 2)
         if not question:
             status = "no_speech"
 
     question = (question or "").strip()
+    dialog_item = None
     if status == "no_speech":
         answer = "没听清你的问题，请靠近一点再说一次。"
     elif status == "uncertain":
@@ -186,15 +303,17 @@ async def ask(request: Request,
         status, answer = "no_artifact", "请先对准一件展品拍照，我再为你讲解。"
     else:
         t = time.time()
-        answer = await run_in_threadpool(engine.explain, artifact, question, persona, list(d["dialog"]))
+        answer = await _run_model(engine.explain, artifact, question, persona, list(d["dialog"]))
         timing["llm"] = round(time.time() - t, 2)
-        d["dialog"].append((question or "介绍一下这件展品", answer))
+        dialog_item = (question or "介绍一下这件展品", answer)
 
     t = time.time()
     fmt = "wav" if audio_format == "wav" else "mp3"
     audio_path = await engine.synthesize(answer, persona, fmt)
     timing["tts"] = round(time.time() - t, 2)
     timing["total"] = round(time.time() - t0, 2)
+    if dialog_item is not None:
+        d["dialog"].append(dialog_item)
 
     result = {
         "id": uuid.uuid4().hex[:8], "time": time.strftime("%H:%M:%S"),
@@ -223,11 +342,13 @@ async def ask(request: Request,
 
 @app.post("/api/asr")
 async def asr(audio: UploadFile = File(...)):
-    raw = await audio.read()
+    raw = await _read_upload(audio, 32 * 1024 * 1024)
     try:
-        text = await run_in_threadpool(engine.transcribe, raw)
-    except Exception as e:
-        raise HTTPException(503, str(e))
+        text = await _run_model(engine.transcribe, raw, audio.filename, audio.content_type)
+    except GatewayError:
+        raise
+    except Exception:
+        raise HTTPException(503, "语音识别不可用，请检查服务器语音模型") from None
     return {"text": text}
 
 
@@ -302,21 +423,21 @@ def get_history():
 
 # ═════════════════════════ 旧接口（保持兼容） ═════════════════════════
 class ExplainRequest(BaseModel):
-    artifact_name: str
+    artifact_name: str = Field(max_length=200)
     persona: str = "expert"
-    question: str = ""
+    question: str = Field(default="", max_length=800)
     language: str = "zh"
 
 
 class SpeakRequest(BaseModel):
-    text: str
+    text: str = Field(min_length=1, max_length=1000)
     persona: str = "expert"
 
 
 @app.post("/api/recognize")
 async def recognize(file: UploadFile = File(...)):
     img, _ = await _read_image(file)
-    name, conf = await run_in_threadpool(engine.recognize, img)
+    name, conf = await _run_model(engine.recognize, img)
     if not name or conf < config.CONFIDENCE_THRESHOLD:
         return {"success": False, "message": "识别置信度不足，请移到展品正面重新拍摄",
                 "confidence": round(float(conf), 3)}
@@ -326,7 +447,7 @@ async def recognize(file: UploadFile = File(...)):
 @app.post("/api/explain")
 async def explain(req: ExplainRequest):
     p = req.persona if req.persona in PERSONAS else "expert"
-    text = await run_in_threadpool(engine.explain, req.artifact_name, req.question, p)
+    text = await _run_model(engine.explain, req.artifact_name, req.question, p)
     return {"artifact_name": req.artifact_name, "explanation": text,
             "persona": p, "persona_zh": PERSONAS[p]["zh"]}
 

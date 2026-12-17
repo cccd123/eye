@@ -2,6 +2,7 @@ fastapi
 uvicorn[standard]
 python-multipart
 pillow
+requests>=2.32,<3
 edge-tts
 langchain-huggingface
 langchain-chroma

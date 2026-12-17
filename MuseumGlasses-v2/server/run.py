@@ -6,8 +6,7 @@ run.py - 启动服务（start_server.bat / start_mock.bat 调用它）
   http://IP:8000    普通访问；眼镜用这个
   https://IP:8443   手机用这个才能「按住提问」（浏览器规定：只有 HTTPS 页面能用麦克风）
 
-HTTPS 证书是自己生成的（自签名），手机第一次打开会提示「不安全/隐私设置错误」，
-点「高级 → 继续访问」即可。这是局域网自用，没有安全问题。
+HTTPS 默认使用自签名证书；正式使用时需分发可信证书，不能把忽略告警视为安全措施。
 """
 import os, sys, socket, asyncio, datetime, ipaddress
 from pathlib import Path
@@ -43,7 +42,7 @@ def ensure_cert(ips):
     except ImportError:
         print("⚠️ 没装 cryptography，不开 HTTPS（手机不能语音提问）：pip install cryptography")
         return None
-    d = config._writable_dir(config.SERVER_DIR / "certs", "certs")
+    d = config._writable_dir(config.RUNTIME_DIR / "certs", f"{config.BACKEND}/certs")
     key_f, cert_f, ip_f = d / "key.pem", d / "cert.pem", d / "ips.txt"
     want = ",".join(ips)
     if key_f.exists() and cert_f.exists() and ip_f.exists() and ip_f.read_text() == want:
@@ -78,7 +77,7 @@ async def serve():
     print(f"  电脑上打开：    http://localhost:{HTTP_PORT}")
     for ip in ips:
         if cert:
-            print(f"  手机上打开：    https://{ip}:{HTTPS_PORT}   （提示不安全 → 高级 → 继续访问）")
+            print(f"  手机上打开：    https://{ip}:{HTTPS_PORT}   （须信任已核验的服务器证书）")
         print(f"  眼镜 SERVER=   http://{ip}:{HTTP_PORT}")
     print("  手机/眼镜必须和这台电脑连同一个 Wi-Fi 或热点")
     print("=" * 60 + "\n服务已启动，关闭本窗口即停止。\n")

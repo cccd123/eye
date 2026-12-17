@@ -24,6 +24,11 @@ def _find_base():
 
 
 BASE = _find_base()
+BACKEND = os.environ.get("MUSEUM_BACKEND", "local")
+if BACKEND not in ("local", "gateway"):
+    raise ValueError("MUSEUM_BACKEND must be local or gateway")
+GATEWAY_ROOT = BASE / "vector_db" / "gateway-qwen3-vl-embedding-2b"
+GATEWAY_INDEX = os.environ.get("MUSEUM_GATEWAY_INDEX", "")
 
 CLIP_PATH   = Path(os.environ.get("MUSEUM_CLIP", BASE / "models" / "clip-vit-base"))
 BGE_PATH    = Path(os.environ.get("MUSEUM_BGE", BASE / "models" / "bge-m3"))
@@ -49,8 +54,10 @@ def _writable_dir(preferred: Path, name: str) -> Path:
     raise RuntimeError(f"找不到可写的目录来存放 {name}")
 
 
-AUDIO_DIR   = _writable_dir(SERVER_DIR / "audio_cache", "audio_cache")
-CAPTURE_DIR = _writable_dir(SERVER_DIR / "captures", "captures")
+RUNTIME_DIR = Path(os.environ.get("MUSEUM_RUNTIME_DIR",
+                   SERVER_DIR / "gateway_runtime" if BACKEND == "gateway" else SERVER_DIR))
+AUDIO_DIR = _writable_dir(RUNTIME_DIR / "audio_cache", f"{BACKEND}/audio_cache")
+CAPTURE_DIR = _writable_dir(RUNTIME_DIR / "captures", f"{BACKEND}/captures")
 
 
 def _can_write_db(d: Path) -> bool:
@@ -89,8 +96,9 @@ def _usable_db(src: Path, name: str) -> Path:
     return dst
 
 
-IMG_DB_PATH = _usable_db(IMG_DB_PATH, "images")
-TXT_DB_PATH = _usable_db(TXT_DB_PATH, "sculptures")
+if BACKEND == "local":
+    IMG_DB_PATH = _usable_db(IMG_DB_PATH, "images")
+    TXT_DB_PATH = _usable_db(TXT_DB_PATH, "sculptures")
 
 # MUSEUM_MOCK=1：不加载任何模型，返回假数据。用来在没有显卡/模型的电脑上调 APP 和眼镜联调。
 MOCK = os.environ.get("MUSEUM_MOCK", "0") == "1"
@@ -127,14 +135,18 @@ def _load_llm_api():
 
 LLM_API = _load_llm_api()
 
-CONFIDENCE_THRESHOLD = float(os.environ.get("MUSEUM_CONF", "0.75"))
-GUESS_THRESHOLD = float(os.environ.get("MUSEUM_GUESS", "0.55"))   # 介于两者之间：给出「可能是…」让用户确认
+CONFIDENCE_THRESHOLD = float(os.environ.get("MUSEUM_GATEWAY_CONF" if BACKEND == "gateway" else "MUSEUM_CONF", "0.85" if BACKEND == "gateway" else "0.75"))
+GUESS_THRESHOLD = float(os.environ.get("MUSEUM_GATEWAY_GUESS" if BACKEND == "gateway" else "MUSEUM_GUESS", "0.65" if BACKEND == "gateway" else "0.55"))   # 介于两者之间：给出「可能是…」让用户确认
 CACHE_KEEP = 200          # audio_cache / captures 各保留最近多少个文件
 HISTORY_KEEP = 50         # APP 里显示的历史条数
 
 
 def describe():
+    print(f"模型模式：{BACKEND}")
     print(f"代码目录：{CODE_ROOT}")
     print(f"模型目录：{BASE}" + ("" if (BASE / 'models').is_dir() else "  ⚠️ 这里没有 models 文件夹"))
-    print(f"向量库：  {IMG_DB_PATH.parent}" + ("" if IMG_DB_PATH.parent == BASE / "vector_db" else "（原目录没写权限，用的是副本）"))
+    if BACKEND == "gateway":
+        print(f"统一服务向量库：{GATEWAY_INDEX or GATEWAY_ROOT}")
+    else:
+        print(f"向量库：  {IMG_DB_PATH.parent}" + ("" if IMG_DB_PATH.parent == BASE / "vector_db" else "（原目录没写权限，用的是副本）"))
     print(f"音频缓存：{AUDIO_DIR}")

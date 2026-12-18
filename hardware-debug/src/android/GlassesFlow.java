@@ -155,7 +155,11 @@ public class GlassesFlow {
             startAp(l);
             List<String> files = fetchList(l);
             StringBuilder sb = new StringBuilder("列表 " + files.size() + " 项：");
-            for (int i = 0; i < Math.min(files.size(), 5); i++) sb.append("\n").append(files.get(i));
+            for (int i = 0; i < Math.min(files.size(), 5); i++) {
+                String p = files.get(i);
+                sb.append("\n").append(p.equals(GlassesApDownloader.LIST_PATH)
+                        ? p + "（设备直接返回最新一张照片的原始字节）" : p);
+            }
             state(l, sb.toString());
             return files.size();
         });
@@ -234,6 +238,7 @@ public class GlassesFlow {
     private void startAp(Listener l) throws Exception {
         ensureActive();
         apSession = true;
+        http.clearCache();
 
         state(l, "打开 WiFi");
         try {
@@ -322,14 +327,21 @@ public class GlassesFlow {
         for (int i = 0; i < targets.size(); i++) {
             ensureActive();
             String path = targets.get(i);
-            String name = path.substring(path.lastIndexOf('/') + 1);
+            String name = path.substring(path.lastIndexOf('/') + 1); if (name.isEmpty()) name = "latest";
             try {
                 File f = http.download(currentNet, currentHost, path, dir, i + 1, targets.size(),
                         (n, idx, total, pct) -> state(l, "下载 " + n + " " + pct + "%"));
                 ensureActive();
                 ok++;
                 if (l != null) main.post(() -> { if (!closed.get()) l.onFile(f); });
-                if (deleteAfterDownload) deleteOnDevice(name, l);
+                if (deleteAfterDownload) {
+                    if ("latest".equals(name)) {
+                        // /files/ 直接返回图片字节，设备侧没有暴露文件名，无法定位删除
+                        state(l, "设备未提供该文件名，跳过删除（文件已在手机上）");
+                    } else {
+                        deleteOnDevice(name, l);
+                    }
+                }
             } catch (InterruptedException e) {
                 throw e;
             } catch (Exception e) {
@@ -402,8 +414,9 @@ public class GlassesFlow {
             String n = p.toLowerCase(Locale.ROOT);
             boolean hit;
             switch (media) {
-                case PHOTO: hit = n.matches(".*\\.(jpg|jpeg|png)$"); break;
-                case VIDEO: hit = n.matches(".*\\.(mp4|avi|mov|ts)$"); break;
+                case PHOTO: hit = n.matches(".*\\.(jpg|jpeg|png)$") || n.equals("/files/"); break;
+                // 录像在设备上是目录 video-<时间戳>，media.config 里只写这个名字、不带扩展名
+                case VIDEO: hit = n.matches(".*\\.(mp4|avi|mov|ts)$") || n.matches(".*/video-[0-9]+$"); break;
                 default:    hit = n.matches(".*\\.(wav|mp3|opus|pcm|m4a)$"); break;
             }
             if (hit) out.add(p);

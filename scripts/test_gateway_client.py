@@ -26,7 +26,7 @@ from PIL import Image
 
 _SOURCE = (
     Path(__file__).resolve().parents[1]
-    / "MuseumGlasses-v2" / "server" / "gateway_client.py"
+    / "server" / "gateway_client.py"
 )
 _SPEC = importlib.util.spec_from_file_location("gateway_client_under_test", _SOURCE)
 gateway = importlib.util.module_from_spec(_SPEC)

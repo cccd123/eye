@@ -3,13 +3,17 @@
 对比测试：我们的RAG系统 vs 纯LLM（无知识库）
 用同样的问题分别问两个系统，对比回答质量
 """
+from pathlib import Path
+
 from langchain_chroma import Chroma
 from langchain_huggingface import HuggingFaceEmbeddings
 from llama_cpp import Llama
 
-VECTOR_DB  = r"D:\MuseumGlasses\vector_db\sculptures"
-BGE_PATH   = r"D:\MuseumGlasses\models\bge-m3"
-LLM_PATH   = r"D:\MuseumGlasses\models\qwen3-1.7b\Qwen3-1.7B-Q4_K_M.gguf"
+ROOT      = Path(__file__).resolve().parents[1]
+DATA_DIR  = ROOT / "data"
+VECTOR_DB = str(DATA_DIR / "vector_db" / "sculptures")
+BGE_PATH  = str(DATA_DIR / "models" / "bge-m3")
+LLM_PATH  = str(DATA_DIR / "models" / "qwen3-1.7b" / "Qwen3-1.7B-Q4_K_M.gguf")
 
 print("加载模型中...")
 emb = HuggingFaceEmbeddings(

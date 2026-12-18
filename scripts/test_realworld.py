@@ -4,14 +4,17 @@
 低于置信度阈值时提示用户移到正面
 """
 import os, re, torch
+from pathlib import Path
 from PIL import Image
 from transformers import CLIPProcessor, CLIPModel
 import chromadb
 from collections import Counter
 
-CLIP_PATH = r"D:\MuseumGlasses\models\clip-vit-base"
-IMAGE_DIR = r"D:\MuseumGlasses\knowledge_base\images"
-DB_PATH   = r"D:\MuseumGlasses\vector_db\images"
+ROOT      = Path(__file__).resolve().parents[1]
+DATA_DIR  = ROOT / "data"
+CLIP_PATH = str(DATA_DIR / "models" / "clip-vit-base")
+IMAGE_DIR = str(DATA_DIR / "knowledge_base" / "images")
+DB_PATH   = str(DATA_DIR / "vector_db" / "images")
 CONFIDENCE_THRESHOLD = 0.75  # 低于此值提示用户调整角度
 SUFFIXES = r'正面|背面|侧面|底面|内部|外部|另一[侧側]|証明|证明|后面'
 

@@ -17,7 +17,7 @@ def main():
     parser.add_argument('--url', default='http://127.0.0.1:8001')
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()
-    base = Path(__file__).resolve().parents[1]
+    base = Path(__file__).resolve().parents[1] / 'data'
     results = []
     session = requests.Session()
     session.trust_env = False

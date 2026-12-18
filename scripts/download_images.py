@@ -7,8 +7,10 @@
 import json, os, time, re, requests
 from pathlib import Path
 
-IMG_DIR = r"D:\MuseumGlasses\knowledge_base\images"
-RAW_JSON = r"D:\MuseumGlasses\knowledge_base\raw_text\npm_artifacts.json"
+ROOT     = Path(__file__).resolve().parents[1]
+DATA_DIR = ROOT / "data"
+IMG_DIR  = str(DATA_DIR / "knowledge_base" / "images")
+RAW_JSON = str(DATA_DIR / "knowledge_base" / "raw_text" / "npm_artifacts.json")
 os.makedirs(IMG_DIR, exist_ok=True)
 
 with open(RAW_JSON, encoding="utf-8") as f:

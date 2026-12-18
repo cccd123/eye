@@ -14,7 +14,7 @@ import uuid
 sys.dont_write_bytecode = True
 from PIL import Image, __version__ as PIL_VERSION
 
-SERVER = Path(__file__).resolve().parents[1] / "MuseumGlasses-v2" / "server"
+SERVER = Path(__file__).resolve().parents[1] / "server"
 if str(SERVER) not in sys.path:
     sys.path.insert(0, str(SERVER))
 from gateway_index import (IDENTITY, KINDS, MODEL, ROOT_NAME, activate_build, atomic_json,
@@ -332,7 +332,8 @@ def build(base, resume=None, activate=False, client_factory=None):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--base", type=Path, default=Path(__file__).resolve().parents[1])
+    parser.add_argument("--base", type=Path, default=Path(__file__).resolve().parents[1] / "data",
+                        help="Data directory containing knowledge_base/ and vector_db/")
     parser.add_argument("--resume", metavar="BUILD_ID", help="Resume exactly the same source/model/pipeline")
     parser.add_argument("--activate", action="store_true", help="Validate then atomically replace active.json")
     args = parser.parse_args(argv)

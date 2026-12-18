@@ -1,282 +1,470 @@
 # -*- coding: utf-8 -*-
 """
 main.py - 博物馆智能讲解眼镜 后端API服务
-FastAPI三模块接口：
-  POST /api/recognize  - 图片 → 文物名称
-  POST /api/explain    - 文物名称+问题+人设 → 讲解文字
-  POST /api/speak      - 文字+人设 → 音频文件(mp3)
-  GET  /api/health     - 健康检查
-"""
-import os, re, io, asyncio, uuid, torch
-from pathlib import Path
-from collections import Counter
 
-from fastapi import FastAPI, File, UploadFile, HTTPException
+启动（在仓库根目录）：
+    cd server
+    uvicorn main:app --host 0.0.0.0 --port 8000
+没有显卡/模型、只想调 APP：
+    set MUSEUM_MOCK=1   (PowerShell: $env:MUSEUM_MOCK="1")
+    uvicorn main:app --host 0.0.0.0 --port 8000
+
+手机浏览器打开 http://<电脑IP>:8000  就是配套 APP。
+
+接口一览（详见 docs/PROTOCOL.md）：
+  POST /api/ask              ★ 眼镜/APP 一次调用：图片+语音/文字 → 识别+讲解+语音
+  POST /api/asr              语音 → 文字
+  POST /api/recognize        图片 → 文物名称        （旧接口，保留）
+  POST /api/explain          文物名称+问题+人设 → 讲解（旧接口，保留）
+  POST /api/speak            文字+人设 → 音频        （旧接口，保留）
+  POST /api/device/heartbeat 眼镜心跳，返回当前人设和待执行指令
+  POST /api/device/command   APP 给眼镜下指令（如远程拍照）
+  GET/PUT /api/settings      读取/修改某台设备的人设
+  GET  /api/history          最近问答记录
+  WS   /ws                   APP 实时接收眼镜的问答结果
+  GET  /api/health, /api/personas
+"""
+import asyncio, io, time, uuid
+from collections import deque
+from typing import Optional
+from urllib.parse import quote
+
+from fastapi import FastAPI, File, Form, UploadFile, HTTPException, WebSocket, WebSocketDisconnect, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel
+from fastapi.responses import FileResponse, RedirectResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
+from pydantic import BaseModel, Field
 from PIL import Image
 
-# ── 路径配置（和你本地路径一致）─────────────────────────────
-BASE = Path(r"D:\MuseumGlasses")
-CLIP_PATH   = BASE / "models" / "clip-vit-base"
-BGE_PATH    = BASE / "models" / "bge-m3"
-LLM_PATH    = BASE / "models" / "qwen3-1.7b" / "Qwen3-1.7B-Q4_K_M.gguf"
-IMG_DB_PATH = BASE / "vector_db" / "images"
-TXT_DB_PATH = BASE / "vector_db" / "sculptures"
-AUDIO_DIR   = BASE / "server" / "audio_cache"
-AUDIO_DIR.mkdir(parents=True, exist_ok=True)
+import config
+from personas import PERSONAS
+import qa
+from engine import create_engine, prune_dir
+from gateway_client import GatewayError, request_budget
 
-CONFIDENCE_THRESHOLD = 0.75
-SUFFIXES = r'正面|背面|侧面|底面|内部|外部|另一[侧側]|証明|证明|后面'
+config.describe()
+engine = create_engine()
 
-# ── 人设配置 ─────────────────────────────────────────────────
-PERSONAS = {
-    "expert": {
-        "zh": "专家",
-        "prompt": "你是博物馆专业研究员，用准确术语讲解文物工艺、年代和历史背景，100字以内，严格基于参考资料，不添加资料外内容，不用Markdown格式。/no_think",
-        "voice": "zh-CN-YunxiNeural"
-    },
-    "child": {
-        "zh": "儿童",
-        "prompt": "你是博物馆讲解员，用简单语言给8岁小朋友介绍文物。只说参考资料里有的内容，不超过60字，结尾一句简单问题，不用Markdown格式。/no_think",
-        "voice": "zh-CN-XiaoxiaoNeural"
-    },
-    "worker": {
-        "zh": "社畜",
-        "prompt": "你是高效讲解员，3句话内讲完核心，可用职场类比，严格基于参考资料，不用Markdown格式。/no_think",
-        "voice": "zh-CN-YunjianNeural"
-    },
-    "student": {
-        "zh": "大学生",
-        "prompt": "你是学长风格讲解员，讲重点+趣闻，语言轻松，150字以内，严格基于参考资料，不用Markdown格式。/no_think",
-        "voice": "zh-CN-YunxiNeural"
-    },
-    "teacher": {
-        "zh": "老师",
-        "prompt": "你是循序渐进的讲解员：先讲历史背景，再讲文物本体，最后讲文化意义，适合亲子讲解，严格基于参考资料，不用Markdown格式。/no_think",
-        "voice": "zh-CN-XiaoyiNeural"
-    },
-    "archaeologist": {
-        "zh": "考古专家",
-        "prompt": "你是考古研究员，直接给出年代、材质工艺、学界观点，不解释基础概念，假设对方有专业基础，严格基于参考资料，不用Markdown格式。/no_think",
-        "voice": "zh-CN-YunxiNeural"
-    },
-}
+app = FastAPI(title="博物馆智能讲解眼镜 API", version="2.2.0")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+app.mount("/audio", StaticFiles(directory=str(config.AUDIO_DIR)), name="audio")
+app.mount("/captures", StaticFiles(directory=str(config.CAPTURE_DIR)), name="captures")
+if config.APP_DIR.exists():
+    app.mount("/app", StaticFiles(directory=str(config.APP_DIR), html=True), name="app")
 
-# ── 全局模型（启动时加载一次）────────────────────────────────
-print("正在加载模型，请稍候...")
 
-from transformers import CLIPProcessor, CLIPModel
-clip_model = CLIPModel.from_pretrained(str(CLIP_PATH))
-clip_processor = CLIPProcessor.from_pretrained(str(CLIP_PATH))
-clip_model.eval()
-print("✅ CLIP加载完成")
+_gateway_slot = asyncio.Semaphore(1)
+_MODEL_PATHS = {"/api/ask", "/api/asr", "/api/recognize", "/api/explain", "/api/speak"}
 
-from langchain_huggingface import HuggingFaceEmbeddings
-from langchain_chroma import Chroma
-emb = HuggingFaceEmbeddings(
-    model_name=str(BGE_PATH),
-    model_kwargs={"device": "cpu"},
-    encode_kwargs={"normalize_embeddings": True}
-)
-txt_db = Chroma(
-    persist_directory=str(TXT_DB_PATH),
-    embedding_function=emb,
-    collection_name="npm_sculptures"
-)
-print("✅ 文字知识库加载完成")
 
-from llama_cpp import Llama
-llm = Llama(model_path=str(LLM_PATH), n_ctx=4096, n_gpu_layers=28, verbose=False)
-print("✅ Qwen3加载完成")
+@app.exception_handler(GatewayError)
+async def gateway_error(request, error):
+    return JSONResponse({"detail": str(error), "upstream_status": error.upstream_status},
+                        status_code=error.status_code,
+                        headers={"Retry-After": "3"} if error.status_code == 503 else {})
 
-import chromadb
-img_client = chromadb.PersistentClient(path=str(IMG_DB_PATH))
-img_col = img_client.get_collection("artifact_images")
-print(f"✅ 图像库加载完成 ({img_col.count()}条)")
 
-import edge_tts
-print("✅ 所有模型加载完成，服务启动")
+_BODY_LIMITS = {"/api/ask": 49 * 1024 * 1024, "/api/asr": 33 * 1024 * 1024,
+                "/api/recognize": 17 * 1024 * 1024,
+                "/api/explain": 64 * 1024, "/api/speak": 64 * 1024}
+_GATEWAY_REQUEST_SECONDS = 80
 
-# ── FastAPI应用 ───────────────────────────────────────────────
-app = FastAPI(
-    title="博物馆智能讲解眼镜 API",
-    description="Museum Guide Glasses Backend",
-    version="1.0.0"
-)
 
-# 允许跨域（Android APP需要）
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+class ModelRequestMiddleware:
+    def __init__(self, app):
+        self.app = app
 
-# ── 请求/响应数据结构 ─────────────────────────────────────────
-class ExplainRequest(BaseModel):
-    artifact_name: str          # 文物名称
-    persona: str = "expert"     # 人设key
-    question: str = ""          # 用户追问（可空）
-    language: str = "zh"        # zh/en
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["path"] not in _MODEL_PATHS:
+            return await self.app(scope, receive, send)
+        gateway = config.BACKEND == "gateway"
+        if gateway:
+            try:
+                await asyncio.wait_for(_gateway_slot.acquire(), timeout=0.05)
+            except TimeoutError:
+                return await JSONResponse({"detail": "本项目正在处理上一条模型请求，请稍后重试"},
+                    status_code=503, headers={"Retry-After": "3"})(scope, receive, send)
+        started = False
 
-class SpeakRequest(BaseModel):
-    text: str
-    persona: str = "expert"
+        async def tracked_send(message):
+            nonlocal started
+            if message["type"] == "http.response.start":
+                started = True
+            await send(message)
 
-# ── 工具函数 ──────────────────────────────────────────────────
-def get_image_vector(pil_image):
-    inputs = clip_processor(images=pil_image, return_tensors="pt")
-    with torch.no_grad():
-        outputs = clip_model.vision_model(**inputs)
-        feat = outputs.pooler_output
-        feat = feat / feat.norm(dim=-1, keepdim=True)
-    return feat[0].detach().numpy().tolist()
+        async def process():
+            limit = _BODY_LIMITS[scope["path"]]
+            headers = dict(scope["headers"])
+            length = headers.get(b"content-length")
+            if length is not None:
+                try:
+                    size = int(length)
+                except ValueError:
+                    return await JSONResponse({"detail": "无效的 Content-Length"}, status_code=400)(scope, receive, send)
+                if size < 0:
+                    return await JSONResponse({"detail": "无效的 Content-Length"}, status_code=400)(scope, receive, send)
+                if size > limit:
+                    return await JSONResponse({"detail": "上传总量过大"}, status_code=413)(scope, receive, send)
+            body = bytearray()
+            while True:
+                message = await receive()
+                if message["type"] == "http.disconnect":
+                    return
+                if len(body) + len(message.get("body", b"")) > limit:
+                    return await JSONResponse({"detail": "上传总量过大"}, status_code=413)(scope, receive, send)
+                body.extend(message.get("body", b""))
+                if not message.get("more_body", False):
+                    break
+            pending = True
 
-def recognize_from_vector(vec):
-    results = img_col.query(
-        query_embeddings=[vec],
-        n_results=min(6, img_col.count()),
-        include=["metadatas", "distances"]
-    )
-    votes = Counter()
-    scores = {}
-    for meta, dist in zip(results["metadatas"][0], results["distances"][0]):
-        name = meta["artifact_name"]
-        sim = 1 - dist
-        votes[name] += 1
-        scores[name] = max(scores.get(name, 0), sim)
-    ranked = sorted(votes.keys(), key=lambda x: (votes[x], scores[x]), reverse=True)
-    if not ranked:
-        return None, 0.0
-    top1 = ranked[0]
-    return top1, scores[top1]
+            async def replay():
+                nonlocal pending
+                if pending:
+                    pending = False
+                    content = bytes(body)
+                    body.clear()
+                    return {"type": "http.request", "body": content, "more_body": False}
+                return await receive()
 
-def clean_output(text):
-    """清理LLM输出：去Markdown、去括号舞台指令、去think标签"""
-    text = re.sub(r'<think>.*?</think>', '', text, flags=re.DOTALL)
-    text = re.sub(r'\*{1,3}([^*]+)\*{1,3}', r'\1', text)
-    text = re.sub(r'#{1,6}\s+', '', text)
-    text = re.sub(r'[`~]', '', text)
-    text = re.sub(r'[（(][^）)]{1,20}[）)]', '', text)
-    text = re.sub(r'\s+', ' ', text).strip()
-    return text
+            await self.app(scope, replay, tracked_send)
 
-# ── 接口1：图像识别 ───────────────────────────────────────────
-@app.post("/api/recognize")
-async def recognize(file: UploadFile = File(...)):
-    """
-    输入：图片文件（jpg/png）
-    输出：{"artifact_name": "竹根雕牧童臥牛", "confidence": 0.95, "success": true}
-         {"success": false, "message": "置信度不足，请移到展品正面重新拍摄", "confidence": 0.52}
-    """
+        try:
+            if gateway:
+                with request_budget(75):
+                    async with asyncio.timeout(_GATEWAY_REQUEST_SECONDS):
+                        await process()
+            else:
+                await process()
+        except TimeoutError:
+            if not started:
+                await JSONResponse({"detail": "处理超时，请稍后重试"}, status_code=504)(scope, receive, send)
+        finally:
+            if gateway:
+                _gateway_slot.release()
+
+
+app.add_middleware(ModelRequestMiddleware)
+
+
+async def _run_model(function, *args):
+    if config.BACKEND == "gateway":
+        return await asyncio.to_thread(function, *args)
+    return await run_in_threadpool(function, *args)
+
+
+@app.get("/", include_in_schema=False)
+def root():
+    return RedirectResponse("/app/")
+
+
+# ═════════════════════════ 设备状态 & 实时推送 ═════════════════════════
+DEFAULT_DEVICE = "glasses-01"
+devices: dict = {}                       # device_id -> 状态
+history: deque = deque(maxlen=config.HISTORY_KEEP)
+ws_clients: set = set()
+
+
+def dev(device_id: str) -> dict:
+    if device_id not in devices:
+        devices[device_id] = {"device_id": device_id, "persona": "expert", "last_artifact": None,
+                              "last_seen": None, "battery": None, "ip": None, "fw": None,
+                              "commands": [], "dialog": deque(maxlen=2)}
+    return devices[device_id]
+
+
+def set_artifact(d: dict, name: str):
+    """换了展品就清空追问上下文，免得把上一件的对话带进来"""
+    if d["last_artifact"] != name:
+        d["dialog"].clear()
+    d["last_artifact"] = name
+
+
+def public_dev(d: dict) -> dict:
+    online = d["last_seen"] is not None and time.time() - d["last_seen"] < 30
+    return {k: v for k, v in d.items() if k not in ("commands", "dialog")} | {"online": online}
+
+
+async def broadcast(msg: dict):
+    dead = []
+    for ws in list(ws_clients):
+        try:
+            await ws.send_json(msg)
+        except Exception:
+            dead.append(ws)
+    for ws in dead:
+        ws_clients.discard(ws)
+
+
+@app.websocket("/ws")
+async def ws_endpoint(ws: WebSocket):
+    await ws.accept()
+    ws_clients.add(ws)
+    await ws.send_json({"type": "hello", "history": list(history),
+                        "devices": [public_dev(d) for d in devices.values()]})
     try:
-        contents = await file.read()
-        image = Image.open(io.BytesIO(contents)).convert("RGB")
+        while True:
+            await ws.receive_text()      # APP 端只收不发，这里只是保持连接
+    except WebSocketDisconnect:
+        ws_clients.discard(ws)
+
+
+# ═════════════════════════ ★ 一站式问答 ═════════════════════════
+async def _read_upload(upload, limit):
+    data = await upload.read(limit + 1)
+    if len(data) > limit:
+        raise HTTPException(413, "上传文件过大")
+    if not data:
+        raise HTTPException(422, "上传文件为空")
+    return data
+
+
+async def _read_image(upload: UploadFile):
+    data = await _read_upload(upload, 16 * 1024 * 1024)
+    try:
+        img = Image.open(io.BytesIO(data))
+        if img.width * img.height > 20_000_000:
+            raise HTTPException(413, "图片像素超过 2000 万，请缩小后重试")
+        img = img.convert("RGB")
+    except HTTPException:
+        raise
     except Exception:
         raise HTTPException(400, "图片格式错误")
+    name = f"{uuid.uuid4().hex}.jpg"
+    img.save(config.CAPTURE_DIR / name, quality=85)
+    return img, name
 
-    vec = get_image_vector(image)
-    artifact_name, confidence = recognize_from_vector(vec)
 
-    if not artifact_name or confidence < CONFIDENCE_THRESHOLD:
-        return JSONResponse({
-            "success": False,
-            "message": "识别置信度不足，请移到展品正面重新拍摄",
-            "confidence": round(float(confidence), 3)
-        })
+@app.post("/api/ask")
+async def ask(request: Request,
+              image: Optional[UploadFile] = File(None),
+              audio: Optional[UploadFile] = File(None),
+              question: str = Form("", max_length=800),
+              artifact_name: str = Form("", max_length=200),
+              persona: str = Form(""),
+              device_id: str = Form(DEFAULT_DEVICE),
+              source: str = Form("glasses"),
+              audio_format: str = Form("mp3"),
+              response: str = Form("json")):
+    """
+    眼镜按一下键调用一次即可：
+      - 带 image：先识别文物，再讲解（可同时带 audio/question 当作提问）
+      - 不带 image：针对该设备上一次识别的文物继续追问
+      - audio：录音文件（wav/mp3/webm/m4a 都行），会先转文字
+    response=json  → 返回 JSON（含 audio_url）
+    response=audio → 直接返回音频文件，文字放在响应头里（眼镜端 shell 脚本不用解析 JSON）
+    """
+    t0 = time.time()
+    d = dev(device_id)
+    persona = persona if persona in PERSONAS else d["persona"]
+    timing, status = {}, "ok"
+    confidence, capture_url, guess = None, None, None
+    artifact = artifact_name or None
+    if artifact:                                   # APP 上手动选了 / 点了「就是它」
+        set_artifact(d, artifact)
 
-    return {
-        "success": True,
-        "artifact_name": artifact_name,
-        "confidence": round(float(confidence), 3)
+    if image is not None and image.filename:
+        img, cap = await _read_image(image)
+        capture_url = f"/captures/{cap}"
+        name, confidence = await _run_model(engine.recognize, img)
+        timing["recognize"] = round(time.time() - t0, 2)
+        if name and confidence >= config.CONFIDENCE_THRESHOLD:
+            artifact = name
+            set_artifact(d, name)
+        elif name and confidence >= config.GUESS_THRESHOLD:
+            status, guess = "uncertain", name
+        else:
+            status = "not_recognized"
+    elif not artifact:
+        artifact = d["last_artifact"]
+
+    if audio is not None and audio.filename:
+        t = time.time()
+        raw = await _read_upload(audio, 32 * 1024 * 1024)
+        try:
+            question = await _run_model(engine.transcribe, raw, audio.filename, audio.content_type)
+        except GatewayError:
+            raise
+        except Exception:
+            raise HTTPException(503, "语音识别不可用，请检查服务器语音模型") from None
+        timing["asr"] = round(time.time() - t, 2)
+        if not question:
+            status = "no_speech"
+
+    question = (question or "").strip()
+    dialog_item = None
+    if status == "no_speech":
+        answer = "没听清你的问题，请靠近一点再说一次。"
+    elif status == "uncertain":
+        answer = f"我不太确定，这件看起来像{qa.to_simplified(guess)}。请正对展品再拍一次，或者在手机上确认。"
+    elif status == "not_recognized":
+        answer = "没看清这件展品，请正对展品，靠近一点再拍一次。"
+    elif not artifact and not question:
+        status, answer = "no_artifact", "请先对准一件展品拍照，我再为你讲解。"
+    else:
+        t = time.time()
+        answer = await _run_model(engine.explain, artifact, question, persona, list(d["dialog"]))
+        timing["llm"] = round(time.time() - t, 2)
+        dialog_item = (question or "介绍一下这件展品", answer)
+
+    t = time.time()
+    fmt = "wav" if audio_format == "wav" else "mp3"
+    audio_path = await engine.synthesize(answer, persona, fmt)
+    timing["tts"] = round(time.time() - t, 2)
+    timing["total"] = round(time.time() - t0, 2)
+    if dialog_item is not None:
+        d["dialog"].append(dialog_item)
+
+    result = {
+        "id": uuid.uuid4().hex[:8], "time": time.strftime("%H:%M:%S"),
+        "status": status, "source": source, "device_id": device_id,
+        "artifact_name": artifact, "artifact_display": qa.to_simplified(artifact) if artifact else None,
+        "guess": guess, "guess_display": qa.to_simplified(guess) if guess else None,
+        "confidence": None if confidence is None else round(confidence, 3),
+        "question": question, "answer": answer, "persona": persona,
+        "persona_zh": PERSONAS[persona]["zh"],
+        "audio_url": f"/audio/{audio_path.name}", "image_url": capture_url, "timing": timing,
     }
+    history.appendleft(result)
+    await broadcast({"type": "ask_result", "item": result})
+    prune_dir(config.AUDIO_DIR, config.CACHE_KEEP)
+    prune_dir(config.CAPTURE_DIR, config.CACHE_KEEP)
 
-# ── 接口2：RAG讲解生成 ────────────────────────────────────────
+    if response == "audio":
+        media = "audio/wav" if audio_path.suffix == ".wav" else "audio/mpeg"
+        return FileResponse(str(audio_path), media_type=media, headers={
+            "X-Status": status,
+            "X-Artifact": quote(artifact or ""),
+            "X-Answer": quote(answer[:300]),
+        })
+    return result
+
+
+@app.post("/api/asr")
+async def asr(audio: UploadFile = File(...)):
+    raw = await _read_upload(audio, 32 * 1024 * 1024)
+    try:
+        text = await _run_model(engine.transcribe, raw, audio.filename, audio.content_type)
+    except GatewayError:
+        raise
+    except Exception:
+        raise HTTPException(503, "语音识别不可用，请检查服务器语音模型") from None
+    return {"text": text}
+
+
+# ═════════════════════════ 设备管理 ═════════════════════════
+class Heartbeat(BaseModel):
+    device_id: str = DEFAULT_DEVICE
+    battery: Optional[int] = None      # 电量百分比，没有就不传
+    fw: Optional[str] = None
+
+
+@app.post("/api/device/heartbeat")
+async def heartbeat(hb: Heartbeat, request: Request):
+    """眼镜每 5~10 秒调用一次。返回值里的 commands 是 APP 下发的指令，眼镜执行完就丢掉。"""
+    d = dev(hb.device_id)
+    was_online = public_dev(d)["online"]
+    d.update(last_seen=time.time(), battery=hb.battery, fw=hb.fw,
+             ip=request.client.host if request.client else None)
+    cmds, d["commands"] = d["commands"], []
+    if not was_online:
+        await broadcast({"type": "device", "device": public_dev(d)})
+    return {"persona": d["persona"], "commands": cmds,
+            "cmd": cmds[0] if cmds else ""}   # cmd：给 shell 脚本用的单个指令，免解析数组
+
+
+class Command(BaseModel):
+    device_id: str = DEFAULT_DEVICE
+    command: str                       # capture / ask / reboot ...
+
+
+@app.post("/api/device/command")
+async def device_command(c: Command):
+    dev(c.device_id)["commands"].append(c.command)
+    return {"queued": c.command}
+
+
+@app.get("/api/devices")
+def list_devices():
+    return [public_dev(d) for d in devices.values()]
+
+
+class Settings(BaseModel):
+    device_id: str = DEFAULT_DEVICE
+    persona: str
+
+
+@app.get("/api/settings")
+def get_settings(device_id: str = DEFAULT_DEVICE):
+    d = dev(device_id)
+    return {"device_id": device_id, "persona": d["persona"], "last_artifact": d["last_artifact"]}
+
+
+@app.put("/api/settings")
+async def put_settings(s: Settings):
+    if s.persona not in PERSONAS:
+        raise HTTPException(400, f"未知人设：{s.persona}")
+    d = dev(s.device_id)
+    d["persona"] = s.persona
+    await broadcast({"type": "device", "device": public_dev(d)})
+    return {"ok": True, "persona": s.persona}
+
+
+@app.get("/api/artifacts")
+def list_artifacts():
+    """知识库里的全部展品（APP「手动选择」用）。has_image=True 的才能被拍照识别。"""
+    return [a | {"display": qa.to_simplified(a["name"])} for a in engine.artifact_names()]
+
+
+@app.get("/api/history")
+def get_history():
+    return list(history)
+
+
+# ═════════════════════════ 旧接口（保持兼容） ═════════════════════════
+class ExplainRequest(BaseModel):
+    artifact_name: str = Field(max_length=200)
+    persona: str = "expert"
+    question: str = Field(default="", max_length=800)
+    language: str = "zh"
+
+
+class SpeakRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
+    persona: str = "expert"
+
+
+@app.post("/api/recognize")
+async def recognize(file: UploadFile = File(...)):
+    img, _ = await _read_image(file)
+    name, conf = await _run_model(engine.recognize, img)
+    if not name or conf < config.CONFIDENCE_THRESHOLD:
+        return {"success": False, "message": "识别置信度不足，请移到展品正面重新拍摄",
+                "confidence": round(float(conf), 3)}
+    return {"success": True, "artifact_name": name, "confidence": round(float(conf), 3)}
+
+
 @app.post("/api/explain")
 async def explain(req: ExplainRequest):
-    """
-    输入：文物名称 + 人设 + 可选问题
-    输出：{"artifact_name": "...", "explanation": "...", "persona": "expert"}
-    """
-    persona_cfg = PERSONAS.get(req.persona, PERSONAS["expert"])
+    p = req.persona if req.persona in PERSONAS else "expert"
+    text = await _run_model(engine.explain, req.artifact_name, req.question, p)
+    return {"artifact_name": req.artifact_name, "explanation": text,
+            "persona": p, "persona_zh": PERSONAS[p]["zh"]}
 
-    # 检索知识库
-    query = f"{req.artifact_name} {req.question}".strip()
-    docs = txt_db.similarity_search(query, k=2)
-    context = "\n\n".join([d.page_content for d in docs])
 
-    if not context:
-        raise HTTPException(404, f"知识库中未找到文物：{req.artifact_name}")
-
-    # 构造prompt
-    if req.question:
-        user_msg = f"参考资料：\n{context}\n\n文物名称：{req.artifact_name}\n用户问题：{req.question}"
-    else:
-        user_msg = f"参考资料：\n{context}\n\n请介绍这件文物：{req.artifact_name}"
-
-    resp = llm.create_chat_completion(
-        messages=[
-            {"role": "system", "content": persona_cfg["prompt"]},
-            {"role": "user", "content": user_msg}
-        ],
-        max_tokens=200,
-        temperature=0.5,
-        stream=False
-    )
-    raw_text = resp["choices"][0]["message"]["content"]
-    explanation = clean_output(raw_text)
-
-    return {
-        "artifact_name": req.artifact_name,
-        "explanation": explanation,
-        "persona": req.persona,
-        "persona_zh": persona_cfg["zh"]
-    }
-
-# ── 接口3：语音合成 ───────────────────────────────────────────
 @app.post("/api/speak")
-async def speak(req: SpeakRequest):
-    """
-    输入：文字 + 人设
-    输出：返回mp3音频文件
-    """
-    persona_cfg = PERSONAS.get(req.persona, PERSONAS["expert"])
-    voice = persona_cfg["voice"]
+async def speak(req: SpeakRequest, format: str = "mp3"):
+    path = await engine.synthesize(req.text, req.persona, "wav" if format == "wav" else "mp3")
+    media = "audio/wav" if path.suffix == ".wav" else "audio/mpeg"
+    return FileResponse(str(path), media_type=media, filename="response" + path.suffix)
 
-    # 生成唯一文件名，避免并发冲突
-    filename = f"{uuid.uuid4().hex}.mp3"
-    audio_path = AUDIO_DIR / filename
 
-    tts = edge_tts.Communicate(text=req.text, voice=voice)
-    await tts.save(str(audio_path))
-
-    return FileResponse(
-        path=str(audio_path),
-        media_type="audio/mpeg",
-        filename="response.mp3"
-    )
-
-# ── 健康检查 ──────────────────────────────────────────────────
 @app.get("/api/health")
 def health():
-    return {
-        "status": "ok",
-        "models": {
-            "clip": True,
-            "bge_m3": True,
-            "qwen3": True,
-            "image_db_count": img_col.count(),
-            "text_db_count": txt_db._collection.count()
-        },
-        "personas": list(PERSONAS.keys())
-    }
+    return {"status": "ok", "mock": config.MOCK, "models": engine.stats(),
+            "personas": list(PERSONAS.keys()), "devices": len(devices)}
 
-# ── 获取人设列表（APP下拉菜单用）─────────────────────────────
+
 @app.get("/api/personas")
 def get_personas():
-    return [
-        {"key": k, "name_zh": v["zh"], "name_en": k}
-        for k, v in PERSONAS.items()
-    ]
+    return [{"key": k, "name_zh": v["zh"], "name_en": k} for k, v in PERSONAS.items()]

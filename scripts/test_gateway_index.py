@@ -1,4 +1,4 @@
-"""Offline unittest fixtures and fake gateway; all scratch writes stay in the new root."""
+"""Offline unittest fixtures and fake gateway; scratch writes stay under an isolated temp gateway root."""
 import contextlib
 import io
 import logging
@@ -21,7 +21,7 @@ from PIL import Image
 
 NAME = "竹雕獸面紋貫耳壺"
 ALIAS = "竹雕獸面紋貫耳壺证明"
-TEST_ROOT = SCRIPTS.parent / "vector_db" / index.ROOT_NAME
+TEST_ROOT = Path(tempfile.gettempdir()).resolve() / "MuseumGlasses-gateway-tests" / "vector_db" / index.ROOT_NAME
 
 
 @contextlib.contextmanager
@@ -64,7 +64,7 @@ class FakeGateway:
 class GatewayIndexTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        TEST_ROOT.mkdir(exist_ok=True)
+        TEST_ROOT.mkdir(parents=True, exist_ok=True)
         cls.network_guard = patch.object(socket.socket, "connect", side_effect=AssertionError("Network forbidden"))
         cls.network_guard.start()
         cls.connection_guard = patch("socket.create_connection", side_effect=AssertionError("Network forbidden"))

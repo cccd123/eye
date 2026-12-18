@@ -12,7 +12,7 @@ import wave
 from fastapi.testclient import TestClient
 from PIL import Image
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'MuseumGlasses-v2' / 'server'))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'server'))
 from gateway_client import GatewayError
 
 

@@ -6,7 +6,10 @@ Edge-TTS是微软提供的免费在线TTS，中文效果很好
 不需要本地模型，联网调用即可（后期可换成本地CosyVoice）
 """
 import asyncio
+from pathlib import Path
 import edge_tts
+
+OUT_DIR = Path(__file__).resolve().parents[1] / "data" / "test_output"
 
 # 不同人设用不同声音
 VOICES = {
@@ -15,7 +18,9 @@ VOICES = {
     "社畜":  "zh-CN-YunjianNeural",  # 轻松男声，适合社畜模式
 }
 
-async def text_to_speech(text, persona="专家", output_file="D:/output.mp3"):
+async def text_to_speech(text, persona="专家", output_file=None):
+    if output_file is None:
+        output_file = str(OUT_DIR / "output.mp3")
     voice = VOICES.get(persona, "zh-CN-YunxiNeural")
     tts = edge_tts.Communicate(text=text, voice=voice, rate="+0%")
     await tts.save(output_file)
@@ -29,9 +34,10 @@ texts = {
 }
 
 async def main():
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
     for persona, text in texts.items():
-        await text_to_speech(text, persona, f"D:/output_{persona}.mp3")
+        await text_to_speech(text, persona, str(OUT_DIR / f"output_{persona}.mp3"))
         print(f"  文字：{text[:30]}...")
 
 asyncio.run(main())
-print("\n完成！在D盘根目录查看三个mp3文件")
+print(f"\n完成！输出目录：{OUT_DIR}")

@@ -6,15 +6,18 @@ build_image_db.py
 识别时：输入新图片 → 提取向量 → 找最近的已知文物向量 → 返回文物名称
 """
 import os, re
+from pathlib import Path
 from PIL import Image
 import torch
 import numpy as np
 from transformers import CLIPProcessor, CLIPModel
 import chromadb
 
-IMAGE_DIR  = r"D:\MuseumGlasses\knowledge_base\images"
-CLIP_PATH  = r"D:\MuseumGlasses\models\clip-vit-base"
-DB_PATH    = r"D:\MuseumGlasses\vector_db\images"
+ROOT       = Path(__file__).resolve().parents[1]
+DATA_DIR   = ROOT / "data"
+IMAGE_DIR  = str(DATA_DIR / "knowledge_base" / "images")
+CLIP_PATH  = str(DATA_DIR / "models" / "clip-vit-base")
+DB_PATH    = str(DATA_DIR / "vector_db" / "images")
 
 os.makedirs(DB_PATH, exist_ok=True)
 

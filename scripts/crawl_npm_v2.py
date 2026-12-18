@@ -7,9 +7,12 @@ import requests
 import json
 import time
 import os
+from pathlib import Path
 from bs4 import BeautifulSoup
 
-SAVE_DIR = r"D:\MuseumGlasses\knowledge_base\raw_text"
+ROOT     = Path(__file__).resolve().parents[1]
+DATA_DIR = ROOT / "data"
+SAVE_DIR = str(DATA_DIR / "knowledge_base" / "raw_text")
 os.makedirs(SAVE_DIR, exist_ok=True)
 
 SESSION = requests.Session()

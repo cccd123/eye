@@ -2,11 +2,15 @@
 import torch
 import json
 import re
+from pathlib import Path
 from PIL import Image
 from transformers import CLIPProcessor, CLIPModel
 
-MODEL_PATH = r"D:\MuseumGlasses\models\clip-vit-base"
-TEST_IMAGE = r"D:\test.jpg"
+ROOT           = Path(__file__).resolve().parents[1]
+DATA_DIR       = ROOT / "data"
+MODEL_PATH     = str(DATA_DIR / "models" / "clip-vit-base")
+TEST_IMAGE     = str(DATA_DIR / "knowledge_base" / "images" / "銅貫耳瓶.png")
+ARTIFACTS_JSON = str(DATA_DIR / "knowledge_base" / "raw_text" / "npm_artifacts.json")
 
 print("加载CLIP模型...")
 model = CLIPModel.from_pretrained(MODEL_PATH)
@@ -14,7 +18,7 @@ processor = CLIPProcessor.from_pretrained(MODEL_PATH)
 model.eval()
 
 # 加载知识库文物名称
-with open(r"D:\MuseumGlasses\knowledge_base\raw_text\npm_artifacts.json", encoding="utf-8") as f:
+with open(ARTIFACTS_JSON, encoding="utf-8") as f:
     artifacts = json.load(f)
 
 def clean_name(name):

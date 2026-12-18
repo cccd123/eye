@@ -16,6 +16,7 @@ full_pipeline.py
     → 播放mp3
 """
 import os, re, sys, asyncio, subprocess, torch
+from pathlib import Path
 from PIL import Image
 from transformers import CLIPProcessor, CLIPModel
 from langchain_chroma import Chroma
@@ -26,12 +27,14 @@ from collections import Counter
 import edge_tts
 
 # ── 路径配置 ──────────────────────────────────────────────────
-CLIP_PATH   = r"D:\MuseumGlasses\models\clip-vit-base"
-BGE_PATH    = r"D:\MuseumGlasses\models\bge-m3"
-LLM_PATH    = r"D:\MuseumGlasses\models\qwen3-1.7b\Qwen3-1.7B-Q4_K_M.gguf"
-IMG_DB_PATH = r"D:\MuseumGlasses\vector_db\images"
-TXT_DB_PATH = r"D:\MuseumGlasses\vector_db\sculptures"
-OUTPUT_DIR  = r"D:\MuseumGlasses\test_output"
+ROOT        = Path(__file__).resolve().parents[1]
+DATA_DIR    = ROOT / "data"
+CLIP_PATH   = str(DATA_DIR / "models" / "clip-vit-base")
+BGE_PATH    = str(DATA_DIR / "models" / "bge-m3")
+LLM_PATH    = str(DATA_DIR / "models" / "qwen3-1.7b" / "Qwen3-1.7B-Q4_K_M.gguf")
+IMG_DB_PATH = str(DATA_DIR / "vector_db" / "images")
+TXT_DB_PATH = str(DATA_DIR / "vector_db" / "sculptures")
+OUTPUT_DIR  = str(DATA_DIR / "test_output")
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 
 CONFIDENCE_THRESHOLD = 0.75  # 图像识别置信度阈值
@@ -225,7 +228,7 @@ def run_pipeline(image_path, persona="专家", user_question=""):
 
 # ── 测试入口 ──────────────────────────────────────────────────
 if __name__ == "__main__":
-    IMAGE_DIR = r"D:\MuseumGlasses\knowledge_base\images"
+    IMAGE_DIR = str(DATA_DIR / "knowledge_base" / "images")
 
     # 测试三件文物 × 三种人设
     test_cases = [

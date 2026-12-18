@@ -6,13 +6,16 @@ test_image_recognition.py
 输出：最匹配的文物名称（Top3）
 """
 import sys, torch
+from pathlib import Path
 from PIL import Image
 from transformers import CLIPProcessor, CLIPModel
 import chromadb
 from collections import Counter
 
-CLIP_PATH = r"D:\MuseumGlasses\models\clip-vit-base"
-DB_PATH   = r"D:\MuseumGlasses\vector_db\images"
+ROOT      = Path(__file__).resolve().parents[1]
+DATA_DIR  = ROOT / "data"
+CLIP_PATH = str(DATA_DIR / "models" / "clip-vit-base")
+DB_PATH   = str(DATA_DIR / "vector_db" / "images")
 
 print("加载模型...")
 model = CLIPModel.from_pretrained(CLIP_PATH)
@@ -58,7 +61,7 @@ def recognize(image_path, top_k=3):
 
 # 测试：用库里的图片测试（自识别应该准确）
 import os
-IMAGE_DIR = r"D:\MuseumGlasses\knowledge_base\images"
+IMAGE_DIR = str(DATA_DIR / "knowledge_base" / "images")
 test_images = os.listdir(IMAGE_DIR)[:5]  # 取前5张测试
 
 print("\n=== 自识别测试（库内图片）===")

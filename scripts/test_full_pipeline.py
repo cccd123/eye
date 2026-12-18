@@ -5,13 +5,17 @@ test_full_pipeline.py
 这是系统的核心闭环，验证RAG真的能用
 """
 
+from pathlib import Path
+
 from langchain_chroma import Chroma
 from langchain_huggingface import HuggingFaceEmbeddings
 from llama_cpp import Llama
 
-VECTOR_DB  = r"D:\MuseumGlasses\vector_db\sculptures"
-MODEL_PATH = r"D:\MuseumGlasses\models\bge-m3"
-LLM_PATH   = r"D:\MuseumGlasses\models\qwen3-1.7b\Qwen3-1.7B-Q4_K_M.gguf"
+ROOT       = Path(__file__).resolve().parents[1]
+DATA_DIR   = ROOT / "data"
+VECTOR_DB  = str(DATA_DIR / "vector_db" / "sculptures")
+MODEL_PATH = str(DATA_DIR / "models" / "bge-m3")
+LLM_PATH   = str(DATA_DIR / "models" / "qwen3-1.7b" / "Qwen3-1.7B-Q4_K_M.gguf")
 
 print("加载向量模型...")
 emb = HuggingFaceEmbeddings(

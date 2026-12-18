@@ -1,6 +1,45 @@
-.hf_cache/
-models/qwen3-1.7b/
-models/bge-m3/pytorch_model.bin
-models/bge-m3/onnx/model.onnx_data
-models/bge-m3/pytorch_model.bin
-models/bge-m3/onnx/model.onnx_data
+# 本地数据与模型：体积大、含受控资产，不纳入 Git（目录说明另行跟踪）
+/data/*
+!/data/README.md
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# 编辑器与系统临时文件
+.vscode/
+.idea/
+*.iml
+*.swp
+.DS_Store
+Thumbs.db
+
+# Android 构建与本地配置
+.gradle/
+**/build/
+local.properties
+*.jks
+*.keystore
+
+# 设备资料与抓取文件
+glasses/platform-tools/
+glasses/pulled/
+glasses/probe_result.txt
+
+# 后端运行时缓存、证书、日志与本地凭据
+server/audio_cache/
+server/captures/
+server/certs/
+server/gateway_runtime/
+server/python_path.txt
+server/llm_api.json
+server/.env
+server/.env.*
+
+# 通用密钥文件
+.env
+.env.*
+*.pem
+*.key

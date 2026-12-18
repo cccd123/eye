@@ -18,6 +18,7 @@ build_vectordb.py
 import json
 import os
 import re
+from pathlib import Path
 
 # langchain_text_splitters：专门负责把长文本切成小块的工具包
 # RecursiveCharacterTextSplitter：递归字符分割器，
@@ -34,10 +35,12 @@ from langchain_chroma import Chroma
 from langchain_huggingface import HuggingFaceEmbeddings
 
 # ── 路径配置 ──────────────────────────────────────────────────
-RAW_JSON   = r"D:\MuseumGlasses\knowledge_base\raw_text\npm_artifacts.json"
-CHUNKS_DIR = r"D:\MuseumGlasses\knowledge_base\chunks"
-VECTOR_DB  = r"D:\MuseumGlasses\vector_db\sculptures"   # 向量库存放位置
-MODEL_PATH = r"D:\MuseumGlasses\models\bge-m3"          # bge-m3本地路径
+ROOT       = Path(__file__).resolve().parents[1]
+DATA_DIR   = ROOT / "data"
+RAW_JSON   = str(DATA_DIR / "knowledge_base" / "raw_text" / "npm_artifacts.json")
+CHUNKS_DIR = str(DATA_DIR / "knowledge_base" / "chunks")
+VECTOR_DB  = str(DATA_DIR / "vector_db" / "sculptures")   # 向量库存放位置
+MODEL_PATH = str(DATA_DIR / "models" / "bge-m3")          # bge-m3本地路径
 
 os.makedirs(CHUNKS_DIR, exist_ok=True)
 os.makedirs(VECTOR_DB, exist_ok=True)

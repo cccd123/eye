@@ -1,0 +1,12 @@
+ext {
+    versionControl = [
+            versionCode: 250,
+            versonName : "2.5.0"
+    ]
+
+    android = [
+            minSdk    : 29,
+            targetSdk : 35,
+            compileSdk: 35,
+    ]
+}

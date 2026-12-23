@@ -37,6 +37,8 @@ server/python_path.txt
 server/llm_api.json
 server/.env
 server/.env.*
+# 本机真实 SSH 主机与用户名：仓库里只放占位，真值留在本地
+server/local.env.bat
 
 # 通用密钥文件
 .env

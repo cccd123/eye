@@ -1,0 +1,147 @@
+﻿12-23 10:07:18.394 I/input_interaction( 1781): Interaction with: 1aa0a6b GestureNavLeft (server), PointerEventDispatcher0 (server), 
+12-23 10:07:18.450 I/input_interaction( 1781): Interaction with: f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity (server), PointerEventDispatcher0 (server), 
+12-23 10:07:35.247 I/am_pss  ( 1781): [24530,10142,com.museumglasses.guide.demo,110978048,100659200,318464,221618176,16551936,0,2,12]
+12-23 10:07:42.233 I/wm_create_activity( 1781): [0,899531,200,com.android.settings/.wifi.NetworkRequestDialogActivity,com.android.settings.wifi.action.NETWORK_REQUEST,NULL,NULL,281018368]
+12-23 10:07:42.234 I/wm_pause_activity( 1781): [0,7909165,com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity,userLeaving=true,pauseBackTasks]
+12-23 10:07:42.242 I/wm_on_top_resumed_lost_called(24530): [7909165,com.museumglasses.guide.MainActivity,topStateChangedWhenResumed]
+12-23 10:07:42.243 I/wm_on_paused_called(24530): [7909165,com.museumglasses.guide.MainActivity,performPause]
+12-23 10:07:42.247 I/wm_restart_activity( 1781): [0,899531,200,com.android.settings/.wifi.NetworkRequestDialogActivity]
+12-23 10:07:42.249 I/wm_set_resumed_activity( 1781): [0,com.android.settings/.wifi.NetworkRequestDialogActivity,minimalResumeActivityLocked]
+12-23 10:07:42.258 I/wm_on_create_called(11249): [899531,com.android.settings.wifi.NetworkRequestDialogActivity,performCreate]
+12-23 10:07:42.276 I/wm_on_start_called(11249): [899531,com.android.settings.wifi.NetworkRequestDialogActivity,handleStartActivity]
+12-23 10:07:42.277 I/wm_on_resume_called(11249): [899531,com.android.settings.wifi.NetworkRequestDialogActivity,RESUME_ACTIVITY]
+12-23 10:07:42.284 I/wm_on_top_resumed_gained_called(11249): [899531,com.android.settings.wifi.NetworkRequestDialogActivity,topStateChangedWhenResumed]
+12-23 10:07:42.288 I/input_focus( 1781): [Focus request 9d179ec com.android.settings/com.android.settings.wifi.NetworkRequestDialogActivity,reason=UpdateInputWindows]
+12-23 10:07:42.308 I/input_focus( 1781): [Focus leaving f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity (server),reason=setFocusedWindow]
+12-23 10:07:42.308 I/input_focus( 1781): [Focus entering 9d179ec com.android.settings/com.android.settings.wifi.NetworkRequestDialogActivity (server),reason=setFocusedWindow]
+12-23 10:07:42.316 I/sysui_multi_action( 1781): [319,93,322,91,325,464231,757,761,758,8,759,2,806,com.android.settings,871,com.android.settings.wifi.NetworkRequestDialogActivity,904,android,905,0,1320,4,1321,1]
+12-23 10:07:42.317 I/wm_activity_launch_time( 1781): [0,899531,com.android.settings/.wifi.NetworkRequestDialogActivity,91]
+12-23 10:08:02.439 I/input_interaction( 1781): Interaction with: 9d179ec com.android.settings/com.android.settings.wifi.NetworkRequestDialogActivity (server), PointerEventDispatcher0 (server), 
+12-23 10:08:05.986 I/wm_finish_activity( 1781): [0,899531,200,com.android.settings/.wifi.NetworkRequestDialogActivity,app-request]
+12-23 10:08:05.998 I/wm_pause_activity( 1781): [0,899531,com.android.settings/.wifi.NetworkRequestDialogActivity,userLeaving=false,finish]
+12-23 10:08:06.002 I/wm_on_top_resumed_lost_called(11249): [899531,com.android.settings.wifi.NetworkRequestDialogActivity,topStateChangedWhenResumed]
+12-23 10:08:06.002 I/input_focus( 1781): [Focus request f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity,reason=UpdateInputWindows]
+12-23 10:08:06.004 I/wm_on_paused_called(11249): [899531,com.android.settings.wifi.NetworkRequestDialogActivity,performPause]
+12-23 10:08:06.008 I/input_focus( 1781): [Focus leaving 9d179ec com.android.settings/com.android.settings.wifi.NetworkRequestDialogActivity (server),reason=NO_WINDOW]
+12-23 10:08:06.008 I/input_focus( 1781): [Focus entering f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity (server),reason=setFocusedWindow]
+12-23 10:08:06.009 I/wm_set_resumed_activity( 1781): [0,com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity,resumeTopActivityInnerLocked]
+12-23 10:08:06.011 I/wm_resume_activity( 1781): [0,7909165,193,com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity]
+12-23 10:08:06.038 I/wm_on_resume_called(24530): [7909165,com.museumglasses.guide.MainActivity,RESUME_ACTIVITY]
+12-23 10:08:06.038 I/wm_on_top_resumed_gained_called(24530): [7909165,com.museumglasses.guide.MainActivity,topWhenResuming]
+12-23 10:08:06.063 I/wm_destroy_activity( 1781): [0,899531,200,com.android.settings/.wifi.NetworkRequestDialogActivity,finish-idle]
+12-23 10:08:06.064 I/wm_on_stop_called(11249): [899531,com.android.settings.wifi.NetworkRequestDialogActivity,LIFECYCLER_STOP_ACTIVITY]
+12-23 10:08:06.071 I/wm_on_destroy_called(11249): [899531,com.android.settings.wifi.NetworkRequestDialogActivity,performDestroy]
+12-23 10:08:06.261 I/wm_task_removed( 1781): [200,removeChild:removeChild last r=ActivityRecord{db9cb u0 com.android.settings/.wifi.NetworkRequestDialogActivity t-1 f}} in t=Task{3b768c1 #200 type=standard A=1000:.wifi.NetworkRequestDialogActivity U=0 visible=false mode=fullscreen translucent=true sz=0}]
+12-23 10:08:31.761 I/input_interaction( 1781): Interaction with: f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity (server), PointerEventDispatcher0 (server), 
+12-23 10:08:39.484 I/wm_create_activity( 1781): [0,98039620,201,com.android.settings/.wifi.NetworkRequestDialogActivity,com.android.settings.wifi.action.NETWORK_REQUEST,NULL,NULL,281018368]
+12-23 10:08:39.485 I/wm_pause_activity( 1781): [0,7909165,com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity,userLeaving=true,pauseBackTasks]
+12-23 10:08:39.493 I/wm_on_top_resumed_lost_called(24530): [7909165,com.museumglasses.guide.MainActivity,topStateChangedWhenResumed]
+12-23 10:08:39.494 I/wm_on_paused_called(24530): [7909165,com.museumglasses.guide.MainActivity,performPause]
+12-23 10:08:39.497 I/wm_restart_activity( 1781): [0,98039620,201,com.android.settings/.wifi.NetworkRequestDialogActivity]
+12-23 10:08:39.500 I/wm_set_resumed_activity( 1781): [0,com.android.settings/.wifi.NetworkRequestDialogActivity,minimalResumeActivityLocked]
+12-23 10:08:39.508 I/wm_on_create_called(11249): [98039620,com.android.settings.wifi.NetworkRequestDialogActivity,performCreate]
+12-23 10:08:39.531 I/wm_on_start_called(11249): [98039620,com.android.settings.wifi.NetworkRequestDialogActivity,handleStartActivity]
+12-23 10:08:39.531 I/wm_on_resume_called(11249): [98039620,com.android.settings.wifi.NetworkRequestDialogActivity,RESUME_ACTIVITY]
+12-23 10:08:39.539 I/wm_on_top_resumed_gained_called(11249): [98039620,com.android.settings.wifi.NetworkRequestDialogActivity,topStateChangedWhenResumed]
+12-23 10:08:39.548 I/input_focus( 1781): [Focus request b286d61 com.android.settings/com.android.settings.wifi.NetworkRequestDialogActivity,reason=UpdateInputWindows]
+12-23 10:08:39.580 I/input_focus( 1781): [Focus leaving f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity (server),reason=setFocusedWindow]
+12-23 10:08:39.580 I/input_focus( 1781): [Focus entering b286d61 com.android.settings/com.android.settings.wifi.NetworkRequestDialogActivity (server),reason=setFocusedWindow]
+12-23 10:08:39.582 I/sysui_multi_action( 1781): [319,104,322,101,325,464289,757,761,758,8,759,2,806,com.android.settings,871,com.android.settings.wifi.NetworkRequestDialogActivity,904,android,905,0,1320,4,1321,1]
+12-23 10:08:39.582 I/wm_activity_launch_time( 1781): [0,98039620,com.android.settings/.wifi.NetworkRequestDialogActivity,101]
+12-23 10:09:00.352 I/input_interaction( 1781): Interaction with: b286d61 com.android.settings/com.android.settings.wifi.NetworkRequestDialogActivity (server), PointerEventDispatcher0 (server), 
+12-23 10:09:03.969 I/wm_finish_activity( 1781): [0,98039620,201,com.android.settings/.wifi.NetworkRequestDialogActivity,app-request]
+12-23 10:09:03.986 I/wm_pause_activity( 1781): [0,98039620,com.android.settings/.wifi.NetworkRequestDialogActivity,userLeaving=false,finish]
+12-23 10:09:03.992 I/input_focus( 1781): [Focus request f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity,reason=UpdateInputWindows]
+12-23 10:09:03.994 I/wm_on_top_resumed_lost_called(11249): [98039620,com.android.settings.wifi.NetworkRequestDialogActivity,topStateChangedWhenResumed]
+12-23 10:09:03.996 I/wm_on_paused_called(11249): [98039620,com.android.settings.wifi.NetworkRequestDialogActivity,performPause]
+12-23 10:09:04.001 I/wm_set_resumed_activity( 1781): [0,com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity,resumeTopActivityInnerLocked]
+12-23 10:09:04.003 I/wm_resume_activity( 1781): [0,7909165,193,com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity]
+12-23 10:09:04.003 I/input_focus( 1781): [Focus leaving b286d61 com.android.settings/com.android.settings.wifi.NetworkRequestDialogActivity (server),reason=NO_WINDOW]
+12-23 10:09:04.003 I/input_focus( 1781): [Focus entering f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity (server),reason=setFocusedWindow]
+12-23 10:09:04.013 I/wm_on_resume_called(24530): [7909165,com.museumglasses.guide.MainActivity,RESUME_ACTIVITY]
+12-23 10:09:04.014 I/wm_on_top_resumed_gained_called(24530): [7909165,com.museumglasses.guide.MainActivity,topWhenResuming]
+12-23 10:09:04.031 I/wm_destroy_activity( 1781): [0,98039620,201,com.android.settings/.wifi.NetworkRequestDialogActivity,finish-idle]
+12-23 10:09:04.032 I/wm_on_stop_called(11249): [98039620,com.android.settings.wifi.NetworkRequestDialogActivity,LIFECYCLER_STOP_ACTIVITY]
+12-23 10:09:04.037 I/wm_on_destroy_called(11249): [98039620,com.android.settings.wifi.NetworkRequestDialogActivity,performDestroy]
+12-23 10:09:04.250 I/wm_task_removed( 1781): [201,removeChild:removeChild last r=ActivityRecord{5d7f744 u0 com.android.settings/.wifi.NetworkRequestDialogActivity t-1 f}} in t=Task{5376962 #201 type=standard A=1000:.wifi.NetworkRequestDialogActivity U=0 visible=false mode=fullscreen translucent=true sz=0}]
+12-23 10:09:21.574 I/input_interaction( 1781): Interaction with: f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity (server), PointerEventDispatcher0 (server), 
+12-23 10:09:32.307 I/input_interaction( 1781): Interaction with: 1aa0a6b GestureNavLeft (server), PointerEventDispatcher0 (server), 
+12-23 10:09:32.315 I/input_interaction( 1781): Interaction with: f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity (server), PointerEventDispatcher0 (server), 
+12-23 10:11:57.959 I/input_interaction( 1781): Interaction with: 3f9e903 InputMethod (server), PointerEventDispatcher0 (server), 
+12-23 10:12:00.001 I/input_interaction( 1781): Interaction with: f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity (server), PointerEventDispatcher0 (server), 
+12-23 10:14:59.763 I/HwAudioService( 1781): getPackageNameByPid,  packageName=com.museumglasses.guide.demo
+12-23 10:14:59.765 I/HwSwingMotionGestureHandler( 1781): processName:com.museumglasses.guide.demo,pkgName:com.museumglasses.guide.demo
+12-23 10:14:59.765 I/HwSwingMotionGestureHandler( 1781): current app:com.museumglasses.guide.demo,appType:-1
+12-23 10:14:59.765 I/HwSwingMotionGestureHandler( 1781): current app:com.museumglasses.guide.demo,appType:-1
+12-23 10:14:59.778 W/HwAudioService( 1781): a2dp not active or sco not on 
+12-23 10:14:59.782 W/HwAudioService( 1781): a2dp not active or sco not on 
+12-23 10:14:59.968 I/HwAudioServiceEx( 1781): restart dms isMusicActive : true, isRingActive : false, isAlarmActive : false
+12-23 10:15:03.062 W/HwAudioService( 1781): a2dp not active or sco not on 
+12-23 10:15:13.260 I/am_pss  ( 1781): [24530,10142,com.museumglasses.guide.demo,91760640,77332480,295936,213594112,15790080,0,2,24]
+12-23 10:15:34.536 I/HwOcrImeController( 1781): updateMultiWindow focus window = com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity mIsInMultiScreen = false
+12-23 10:15:34.566 I/WindowManager( 1781): showIme target: Window{f60f9e2 u0 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity} token: android.os.BinderProxy@36eb2ad
+12-23 10:15:34.566 I/ImeInsetsSourceProvider( 1781): wm_insets Schedule IME show for f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity
+12-23 10:15:34.567 I/ImeInsetsSourceProvider( 1781): wm_insets dcTarget: f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity mImeRequester: f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity
+12-23 10:15:34.568 I/WindowManager( 1781): showIme target: Window{f60f9e2 u0 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity} token: android.os.BinderProxy@36eb2ad
+12-23 10:15:34.568 I/ImeInsetsSourceProvider( 1781): wm_insets Schedule IME show for f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity
+12-23 10:15:34.569 I/ImeInsetsSourceProvider( 1781): wm_insets dcTarget: f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity mImeRequester: f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity
+12-23 10:15:34.572 I/ImeInsetsSourceProvider( 1781): wm_insets dcTarget: f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity mImeRequester: f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity
+12-23 10:15:34.573 I/WindowManager( 1781): wm_insets notifyInsetsControlChanged for:Window{f60f9e2 u0 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity}
+12-23 10:15:34.578 I/ImeInsetsSourceProvider( 1781): wm_insets dcTarget: f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity mImeRequester: f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity
+12-23 10:15:34.579 I/WindowManager( 1781): wm_insets notifyInsetsControlChanged for:Window{f60f9e2 u0 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity}
+12-23 10:15:34.599 I/ImeInsetsSourceProvider( 1781): wm_insets dcTarget: f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity mImeRequester: f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity
+12-23 10:15:34.599 I/ImeInsetsSourceProvider( 1781): wm_insets dcTarget: f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity mImeRequester: f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity
+12-23 10:15:34.599 I/ImeInsetsSourceProvider( 1781): wm_insets call showInsets(ime) on f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity
+12-23 10:15:34.614 I/HwOcrImeController( 1781): updateMultiWindow focus window = com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity mIsInMultiScreen = false
+12-23 10:15:34.643 I/HwOcrImeController( 1781): updateMultiWindow focus window = com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity mIsInMultiScreen = false
+12-23 10:15:35.872 I/input_interaction( 1781): Interaction with: 3f9e903 InputMethod (server), PointerEventDispatcher0 (server), 
+12-23 10:15:46.317 I/input_interaction( 1781): Interaction with: ebceb37 GestureNavBottom (server), swipe-up (server), PointerEventDispatcher0 (server), 
+12-23 10:15:46.327 D/HwActivityTaskManagerServiceEx( 1781): getVisibleTasks add visible task to list, topActivity : ActivityRecord{78af2d u0 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity t193}
+12-23 10:15:46.333 W/ActivityTaskManager( 1781): do not allow hiding recent tasks, task id: 193 , package = com.museumglasses.guide.demo
+12-23 10:15:46.336 W/ActivityTaskManager( 1781): do not allow hiding recent tasks, task id: 193 , package = com.museumglasses.guide.demo
+12-23 10:15:46.340 I/WindowManager( 1781): New wallpaper target: Window{f60f9e2 u0 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity} prevTarget: null
+12-23 10:15:46.349 I/input_interaction( 1781): Interaction with: 3f9e903 InputMethod (server), swipe-up (server), PointerEventDispatcher0 (server), 
+12-23 10:15:46.363 I/HwAudioService( 1781): now type = 255,reportForegroundAppType = 28systemload = 255VOIP_OPTIMIZE_IN_GAMEMODEfalse
+12-23 10:15:46.367 D/HwActivityTaskManagerServiceEx( 1781): loadRunningPackages packageInfo : pkg:com.museumglasses.guide.demo visible:true, pkg:com.huawei.android.launcher visible:true, pkg:com.android.settings visible:false, pkg:com.huawei.browser visible:false,
+12-23 10:15:46.374 I/WindowManager( 1781): New wallpaper target: null prevTarget: Window{f60f9e2 u0 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity}
+12-23 10:15:46.398 W/ActivityTaskManager( 1781): do not allow hiding recent tasks, task id: 193 , package = com.museumglasses.guide.demo
+12-23 10:15:46.480 D/HwActivityTaskManagerServiceEx( 1781): loadRunningPackages packageInfo : pkg:com.museumglasses.guide.demo visible:true, pkg:com.huawei.android.launcher visible:false, pkg:com.android.settings visible:false, pkg:com.huawei.browser visible:false,
+12-23 10:15:48.423 I/input_interaction( 1781): Interaction with: 3f9e903 InputMethod (server), PointerEventDispatcher0 (server), 
+12-23 10:15:52.480 I/input_interaction( 1781): Interaction with: f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity (server), PointerEventDispatcher0 (server), 
+12-23 10:15:52.536 I/HwOcrImeController( 1781): updateMultiWindow focus window = com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity mIsInMultiScreen = false
+12-23 10:15:52.555 I/WindowManager( 1781): showIme target: Window{f60f9e2 u0 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity} token: android.os.BinderProxy@36eb2ad
+12-23 10:15:52.555 I/ImeInsetsSourceProvider( 1781): wm_insets Schedule IME show for f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity
+12-23 10:15:52.555 I/ImeInsetsSourceProvider( 1781): wm_insets dcTarget: f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity mImeRequester: f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity
+12-23 10:15:52.559 I/ImeInsetsSourceProvider( 1781): wm_insets dcTarget: f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity mImeRequester: f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity
+12-23 10:15:52.559 I/ImeInsetsSourceProvider( 1781): wm_insets dcTarget: f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity mImeRequester: f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity
+12-23 10:15:52.559 I/ImeInsetsSourceProvider( 1781): wm_insets call showInsets(ime) on f60f9e2 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity
+12-23 10:15:52.569 I/HwOcrImeController( 1781): updateMultiWindow focus window = com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity mIsInMultiScreen = false
+12-23 10:15:52.574 I/WindowManager( 1781): wm_insets hideIme target: Window{f60f9e2 u0 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity} displayId: 0 token: android.os.BinderProxy@36eb2ad
+12-23 10:15:52.574 I/WindowManager( 1781): wm_insets hideIme Control target: Window{f60f9e2 u0 com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity}
+12-23 10:15:52.576 I/HwOcrImeController( 1781): updateMultiWindow focus window = com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity mIsInMultiScreen = false
+12-23 10:15:52.585 I/HwOcrImeController( 1781): updateMultiWindow focus window = com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity mIsInMultiScreen = false
+12-23 10:15:52.807 I/HwOcrImeController( 1781): updateMultiWindow focus window = com.museumglasses.guide.demo/com.museumglasses.guide.MainActivity mIsInMultiScreen = false
+12-23 10:16:03.242 I/HwAudioService( 1781): getPackageNameByPid,  packageName=com.museumglasses.guide.demo
+12-23 10:16:03.246 I/HwSwingMotionGestureHandler( 1781): processName:com.museumglasses.guide.demo,pkgName:com.museumglasses.guide.demo
+12-23 10:16:03.246 I/HwSwingMotionGestureHandler( 1781): current app:com.museumglasses.guide.demo,appType:-1
+12-23 10:16:03.246 I/HwSwingMotionGestureHandler( 1781): current app:com.museumglasses.guide.demo,appType:-1
+12-23 10:16:03.261 W/HwAudioService( 1781): a2dp not active or sco not on 
+12-23 10:16:03.268 W/HwAudioService( 1781): a2dp not active or sco not on 
+12-23 10:16:03.451 I/HwAudioServiceEx( 1781): restart dms isMusicActive : true, isRingActive : false, isAlarmActive : false
+12-23 10:16:10.031 W/HwAudioService( 1781): a2dp not active or sco not on 
+12-23 10:18:04.488 D/HwAudioService( 1781): startWatchingRoutes
+12-23 10:18:04.698 W/HwAudioService( 1781): a2dp not active or sco not on 
+12-23 10:18:04.703 W/HwAudioService( 1781): a2dp not active or sco not on 
+12-23 10:18:04.772 I/HwAudioService( 1781): getPackageNameByPid,  packageName=com.huawei.vassistant
+12-23 10:18:04.773 I/HwAudioService( 1781): getPackageNameByPid,  packageName=com.huawei.vassistant
+12-23 10:18:04.773 I/HwAudioService( 1781): getPackageNameByPid,  packageName=com.huawei.vassistant
+12-23 10:18:04.787 I/HwAudioService( 1781): getPackageNameByPid,  packageName=com.huawei.vassistant
+12-23 10:18:04.787 I/HwAudioService( 1781): getPackageNameByPid,  packageName=com.huawei.vassistant
+12-23 10:18:04.788 I/HwAudioService( 1781): getPackageNameByPid,  packageName=com.huawei.vassistant
+12-23 10:18:14.403 D/BtGatt.JNI(20427): hidevice value synergyDelta is -1
+12-23 10:18:16.192 I/HwAudioService( 1781): getPackageNameByPid,  packageName=com.huawei.vassistant
+12-23 10:18:16.398 D/BtGatt.JNI(20427): hidevice value synergyDelta is -1
+12-23 10:18:34.558 W/HwAudioServiceEx( 1781): SoundEffectState bundle get reserved is invalid
+12-23 10:18:34.558 I/HwAudioServiceEx( 1781): sendAppKilledIntentForKit, isKitPackageOnPause = false, isKitPackageKill = false, isKitPackageOnResume = false
+12-23 10:19:05.061 W/HwAudioServiceEx( 1781): SoundEffectState bundle get reserved is invalid
+12-23 10:19:05.061 I/HwAudioServiceEx( 1781): sendAppKilledIntentForKit, isKitPackageOnPause = false, isKitPackageKill = false, isKitPackageOnResume = false

@@ -69,6 +69,10 @@ public class GlassesFlow {
 
     private volatile CountDownLatch hotspotLatch;
 
+    /** 本次测试的记录文件，以及经蓝牙收到的图片。 */
+    private final TestLog log;
+    private final List<File> bleImages = Collections.synchronizedList(new ArrayList<>());
+
     /** 下载成功后删设备上的文件（需求 4）；调试阶段可关掉，避免误删。 */
     public boolean deleteAfterDownload = false;
     /** 拍摄前自动同步时间（需求 3）。 */
@@ -86,6 +90,13 @@ public class GlassesFlow {
         this.http = new GlassesApDownloader(this.ctx);
         this.ssid = ssid;
         this.pwd = pwd;
+        this.log = new TestLog(saveDir());
+    }
+
+    public File logFile() { return log.file(); }
+
+    public List<File> bleImages() {
+        synchronized (bleImages) { return new ArrayList<>(bleImages); }
     }
 
     /** 连接后必须先等 MTU 协商完成，再发任何指令。 */
@@ -101,6 +112,8 @@ public class GlassesFlow {
                 if (latch != null) latch.countDown();
             }
         });
+        ble.setFrameTap(frame -> log.add("收到 " + GlassesReportText.describe(frame)
+                + " seq=" + frame.seq + " 数据=" + hex(frame.payload)));
         ble.open(() -> main.post(() -> {
             if (closed.get() || !ble.isReady()) return;
             state(l, "蓝牙就绪（MTU " + ble.getMtu() + "）");
@@ -138,6 +151,100 @@ public class GlassesFlow {
 
             startAp(l);
             return fetchSelected(media, l);
+        });
+    }
+
+    /**
+     * 测试：0x33 拍照 → FFF3 蓝牙回传小图，全程不开热点。
+     * 依次尝试三种参数写法，收到完整 JPEG 即结束；每一步耗时写入测试记录。
+     */
+    public void testBleImage(final Listener l) {
+        run(l, "蓝牙传小图", () -> {
+            logDeviceInfo(l);
+            if (autoSyncTime) doSyncTime(l);
+            subscribeImage();
+            String[] names = {"640x480，宽高各 2 字节", "640x480，宽高各 4 字节", "不带分辨率"};
+            byte[][] frames = {
+                    GlassesProtocol.aiPhoto(640, 480, 2),
+                    GlassesProtocol.aiPhoto(640, 480, 4),
+                    GlassesProtocol.aiPhoto()};
+            StringBuilder failures = new StringBuilder();
+            ble.setFastLink(true);
+            try {
+                for (int i = 0; i < frames.length; i++) {
+                    state(l, "第 " + (i + 1) + " 种参数：" + names[i]);
+                    ImageRx rx = new ImageRx(l);
+                    ble.setImageListener(rx);
+                    long t0 = SystemClock.elapsedRealtime();
+                    try {
+                        // 只发一次：重发可能让眼镜重复拍照
+                        requireOk(waitFrame(frames[i], GlassesProtocol.CMD_AI_PHOTO, 10_000, 10_000), "0x33");
+                        long answered = SystemClock.elapsedRealtime() - t0;
+                        state(l, "0x33 已接受（" + answered + " ms），等待图片");
+                        rx.await(20_000);
+                        state(l, String.format(Locale.US,
+                                "蓝牙传图成功：总耗时 %.1f 秒（应答 %.1f，首包 %.1f，传输 %.1f 秒，%.1f KB/s）",
+                                (rx.endAt - t0) / 1000f, answered / 1000f, (rx.firstAt - t0) / 1000f,
+                                (rx.endAt - rx.firstAt) / 1000f,
+                                rx.bytes / 1.024f / Math.max(1, rx.endAt - rx.firstAt)));
+                        return 1;
+                    } catch (InterruptedException e) {
+                        throw e;
+                    } catch (Exception e) {
+                        ensureActive();
+                        state(l, "第 " + (i + 1) + " 种未成功：" + e.getMessage());
+                        failures.append("\n").append(i + 1).append(". ").append(e.getMessage());
+                        // 已经有图片数据说明通道可用，换参数没有意义
+                        if (rx.firstAt > 0) break;
+                    }
+                }
+            } finally {
+                ble.setImageListener(null);
+                ble.setFastLink(false);
+            }
+            throw new Exception("没有收到完整图片" + failures);
+        });
+    }
+
+    /** 测试：记录 60 秒内按下眼镜键时手机收到的全部数据；若眼镜主动传图则一并保存。 */
+    public void recordKeys(final Listener l) {
+        run(l, "记录按键", () -> {
+            try {
+                subscribeImage();
+            } catch (InterruptedException e) {
+                throw e;
+            } catch (Exception e) {
+                ensureActive();
+                state(l, e.getMessage() + "，只记录 FFF2");
+            }
+            String before = fileCounts();
+            state(l, "按键前文件数：" + before);
+            final int[] events = {0};
+            ble.setFrameTap(frame -> {
+                String text = GlassesReportText.describe(frame);
+                log.add("收到 " + text + " seq=" + frame.seq + " 数据=" + hex(frame.payload));
+                if (!frame.isResponse()) {
+                    events[0]++;
+                    state(l, "收到：" + text);
+                }
+            });
+            ImageRx rx = new ImageRx(l);
+            ble.setImageListener(rx);
+            try {
+                state(l, "开始记录 60 秒，现在按眼镜拍照键");
+                for (int left = 60; left > 0; left -= 15) {
+                    if (left < 60) state(l, "还剩 " + left + " 秒");
+                    sleep(15_000);
+                }
+            } finally {
+                ble.setImageListener(null);
+                ble.setFrameTap(frame -> log.add("收到 " + GlassesReportText.describe(frame)
+                        + " seq=" + frame.seq + " 数据=" + hex(frame.payload)));
+            }
+            String after = fileCounts();
+            state(l, "按键后文件数：" + after);
+            state(l, "记录结束：主动上报 " + events[0] + " 条，蓝牙图片数据 " + rx.totalPackets + " 包");
+            return events[0];
         });
     }
 
@@ -182,6 +289,174 @@ public class GlassesFlow {
     }
 
     // ───────────────────────── 内部步骤 ─────────────────────────
+
+    /** 接收一张或多张 FFF3 图片。回调在主线程，等待在工作线程。 */
+    private final class ImageRx implements GlassesBleClient.ImagePacketListener {
+        private static final long IDLE_MS = 6_000;
+        private static final long MAX_MS = 90_000;
+
+        private final BleImageReceiver receiver = new BleImageReceiver();
+        private final Listener l;
+        private int failedRounds;
+        private String fatal;
+        private File saved;
+        private long lastAt;
+        volatile long firstAt;
+        volatile long endAt;
+        volatile int bytes;
+        volatile int totalPackets;
+
+        ImageRx(Listener l) { this.l = l; }
+
+        @Override public synchronized void onPacket(byte[] p) {
+            long now = SystemClock.elapsedRealtime();
+            if (totalPackets++ < 3) log.add("FFF3 第 " + totalPackets + " 包，共 " + p.length + " 字节：" + head(p));
+            BleImageReceiver.Step step = receiver.accept(p);
+            if (step == BleImageReceiver.Step.IGNORED) {
+                log.add("FFF3 无法识别的包：" + head(p));
+                return;
+            }
+            if (firstAt == 0) firstAt = now;
+            lastAt = now;
+            if (step == BleImageReceiver.Step.MORE) return;
+
+            log.add("FFF3 收到最后一包：" + head(p));
+            state(l, "传输统计：" + receiver.report());
+            if (receiver.isGood()) {
+                ack(BleImageReceiver.ACK_OK);
+                saveImage();
+            } else if (++failedRounds < 2) {
+                ack(BleImageReceiver.ACK_FAIL);
+                state(l, "图片不完整，已请眼镜重发");
+                saveRaw();
+            } else {
+                ack(BleImageReceiver.ACK_ABORT);
+                saveRaw();
+                fatal = "连续两次图片不完整";
+            }
+            receiver.reset();
+            notifyAll();
+        }
+
+        private void saveImage() {
+            bytes = receiver.size();
+            endAt = lastAt;
+            try {
+                File f = save(receiver.jpeg(), ".jpg");
+                saved = f;
+                bleImages.add(f);
+                log.add("已保存 " + f.getName());
+                if (l != null) main.post(() -> { if (!closed.get()) l.onFile(f); });
+            } catch (java.io.IOException e) {
+                fatal = "图片保存失败：" + e.getMessage();
+            }
+        }
+
+        synchronized void await(long firstTimeoutMs) throws Exception {
+            long start = SystemClock.elapsedRealtime();
+            while (saved == null && fatal == null) {
+                ensureActive();
+                long now = SystemClock.elapsedRealtime();
+                if (firstAt == 0 && now - start > firstTimeoutMs) {
+                    throw new Exception("0x33 已接受，但 " + firstTimeoutMs / 1000 + " 秒内 FFF3 没有数据");
+                }
+                if (firstAt > 0 && (now - lastAt > IDLE_MS || now - start > MAX_MS)) {
+                    state(l, "传输统计：" + receiver.report());
+                    if (receiver.isGood()) {
+                        state(l, "没有收到结束包，但图片完整");
+                        saveImage();
+                        continue;
+                    }
+                    ack(BleImageReceiver.ACK_ABORT);
+                    saveRaw();
+                    throw new Exception("传输中断，超过 " + IDLE_MS / 1000 + " 秒没有新数据");
+                }
+                wait(200);
+            }
+            if (saved == null) throw new Exception(fatal);
+        }
+
+        private void ack(int result) {
+            log.add("FFF3 应答 " + result);
+            main.post(() -> ble.sendImageAck(result, msg -> state(l, msg)));
+        }
+
+        private void saveRaw() {
+            byte[] raw = receiver.raw();
+            if (raw.length == 0) return;
+            try {
+                File f = save(raw, ".bin");
+                bleImages.add(f);
+                log.add("原始数据已保存 " + f.getName());
+            } catch (java.io.IOException e) {
+                log.add("原始数据保存失败：" + e.getMessage());
+            }
+        }
+
+        private String head(byte[] p) {
+            return hex(p.length <= 24 ? p : java.util.Arrays.copyOf(p, 24)) + (p.length > 24 ? " ..." : "");
+        }
+    }
+
+    private File save(byte[] data, String ext) throws java.io.IOException {
+        String ts = new java.text.SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(new java.util.Date());
+        File f = new File(saveDir(), "ble-" + ts + ext);
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) {
+            out.write(data);
+        }
+        return f;
+    }
+
+    private void subscribeImage() throws Exception {
+        ensureActive();
+        final CountDownLatch latch = new CountDownLatch(1);
+        final String[] err = new String[1];
+        main.post(() -> ble.subscribeImage(latch::countDown, msg -> {
+            err[0] = msg;
+            latch.countDown();
+        }));
+        if (!latch.await(8, TimeUnit.SECONDS)) throw new Exception("FFF3 订阅超时");
+        ensureActive();
+        if (err[0] != null) throw new Exception(err[0]);
+        log.add("FFF3 已订阅，MTU=" + ble.getMtu());
+    }
+
+    /** 逐项查询：某一项固件不支持时，不影响其他项。 */
+    private byte[] queryInfo(int type) throws InterruptedException {
+        try {
+            GlassesProtocol.Frame f = waitFrame(GlassesProtocol.query(type),
+                    GlassesProtocol.CMD_GET_INFO, 3000, 3000);
+            GlassesProtocol.Tlv t = GlassesProtocol.findTlv(f.payload, type);
+            return t == null ? null : t.value;
+        } catch (InterruptedException e) {
+            throw e;
+        } catch (Exception e) {
+            ensureActive();
+            log.add(String.format(Locale.US, "查询 0x%02X 失败：%s", type, e.getMessage()));
+            return null;
+        }
+    }
+
+    private void logDeviceInfo(Listener l) throws InterruptedException {
+        byte[] battery = queryInfo(GlassesProtocol.INFO_BATTERY);
+        if (battery != null && battery.length > 0) {
+            int pct = battery[0] & 0x7F;
+            state(l, "眼镜电量 " + pct + "%" + (pct < 20 ? "，电量过低，请充电后再测" : ""));
+        }
+        byte[] ai = queryInfo(GlassesProtocol.INFO_AI_SUPPORT);
+        GlassesProtocol.Tlv flag = GlassesProtocol.findTlv(ai, 0x01);
+        state(l, "固件支持 AI 识图：" + (flag == null ? "未返回" : flag.intLE() == 1 ? "是" : "否"));
+        byte[] version = queryInfo(GlassesProtocol.INFO_VERSION);
+        GlassesProtocol.Tlv bt = GlassesProtocol.findTlv(version, 0x03);
+        GlassesProtocol.Tlv wifi = GlassesProtocol.findTlv(version, 0x04);
+        state(l, "固件版本：蓝牙 " + (bt == null ? "未返回" : bt.str())
+                + "，Wi-Fi 芯片 " + (wifi == null ? "未返回" : wifi.str()));
+    }
+
+    private String fileCounts() throws InterruptedException {
+        byte[] v = queryInfo(GlassesProtocol.INFO_FILE_COUNT);
+        return v == null ? "未返回" : GlassesReportText.counts(v);
+    }
 
     private volatile Network currentNet;
     private volatile String currentHost;
@@ -434,13 +709,18 @@ public class GlassesFlow {
     // ───────────────────────── 基础设施 ─────────────────────────
 
     private GlassesProtocol.Frame waitFrame(byte[] frame, int cmd, int timeoutMs) throws Exception {
+        return waitFrame(frame, cmd, timeoutMs, GlassesBleClient.totalTimeoutMs(timeoutMs));
+    }
+
+    /** @param totalMs 总时限；等于 timeoutMs 时只发一次、不重发 */
+    private GlassesProtocol.Frame waitFrame(byte[] frame, int cmd, int timeoutMs, long totalMs) throws Exception {
         ensureActive();
         final CountDownLatch latch = new CountDownLatch(1);
         final GlassesProtocol.Frame[] out = new GlassesProtocol.Frame[1];
         final String[] err = new String[1];
         final AtomicBoolean active = new AtomicBoolean(true);
         final int seq = frame[2] & 0xFF;
-        final long deadline = SystemClock.elapsedRealtime() + GlassesBleClient.totalTimeoutMs(timeoutMs);
+        final long deadline = SystemClock.elapsedRealtime() + totalMs;
         Runnable send = () -> {
             synchronized (active) {
                 if (!active.get() || closed.get() || SystemClock.elapsedRealtime() >= deadline) return;
@@ -527,7 +807,10 @@ public class GlassesFlow {
     private void finished(Listener l, String what, int count, Throwable failure) {
         if (closed.get()) return;
         String msg = failure == null ? null : redact(what + "：" + failure.getMessage());
-        if (msg != null) Log.e(TAG, msg);
+        if (msg != null) {
+            Log.e(TAG, msg);
+            log.add("失败 " + msg);
+        }
         if (l != null) main.post(() -> {
             if (closed.get()) return;
             if (failure != null) l.onError(msg, failure);
@@ -539,6 +822,7 @@ public class GlassesFlow {
         if (closed.get()) return;
         String safe = redact(msg);
         Log.i(TAG, safe);
+        log.add(safe);
         if (l != null) main.post(() -> { if (!closed.get()) l.onState(safe); });
     }
 
@@ -546,6 +830,7 @@ public class GlassesFlow {
         if (closed.get()) return;
         String safe = redact(msg);
         Log.e(TAG, safe);
+        log.add("失败 " + safe);
         if (l != null) main.post(() -> { if (!closed.get()) l.onError(safe, t); });
     }
 

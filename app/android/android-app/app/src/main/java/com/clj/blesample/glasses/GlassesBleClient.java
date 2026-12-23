@@ -32,6 +32,9 @@ public class GlassesBleClient {
     public static final String CH_WRITE  = "0000fff1-0000-1000-8000-00805f9b34fb";
     public static final String CH_NOTIFY = "0000fff2-0000-1000-8000-00805f9b34fb";
 
+    /** 图片数据通道，见 {@link BleImageReceiver}。 */
+    public static final String CH_IMAGE  = "0000fff3-0000-1000-8000-00805f9b34fb";
+
     public static final int REQUESTED_MTU = 247;
     private static final int DEFAULT_TIMEOUT_MS = 3000;
     private static final int MAX_RETRY = 2;
@@ -46,6 +49,15 @@ public class GlassesBleClient {
         void onNotify(GlassesProtocol.Frame frame);
     }
 
+    /** 测试记录用：FFF2 收到的每一帧（含请求、应答、上报）。 */
+    public interface FrameTap {
+        void onFrame(GlassesProtocol.Frame frame);
+    }
+
+    public interface ImagePacketListener {
+        void onPacket(byte[] packet);
+    }
+
     public interface FailCallback {
         void onFail(String msg);
     }
@@ -54,6 +66,9 @@ public class GlassesBleClient {
     private final ByteArrayOutputStream rxBuffer = new ByteArrayOutputStream();
     private final Map<Integer, Pending> pending = new HashMap<>();
     private volatile NotifyListener notifyListener;
+    private volatile FrameTap frameTap;
+    private volatile ImagePacketListener imageListener;
+    private boolean imageSubscribed;
     private volatile int mtu = 23;
     private volatile boolean ready = false;
     private volatile boolean closed = false;
@@ -149,6 +164,68 @@ public class GlassesBleClient {
     public boolean isReady() { return ready; }
     public void setNotifyListener(NotifyListener l) { this.notifyListener = l; }
 
+    public void setFrameTap(FrameTap tap) { this.frameTap = tap; }
+    public void setImageListener(ImagePacketListener l) { this.imageListener = l; }
+
+    // ───────────────────────── 图片通道 FFF3 ─────────────────────────
+
+    /** 订阅 FFF3；已订阅则直接成功。须在没有其他 GATT 操作进行时调用。 */
+    public void subscribeImage(Runnable onOk, FailCallback onFail) {
+        synchronized (pending) {
+            if (closed || !ready) {
+                onFail.onFail("BLE 尚未就绪或已关闭");
+                return;
+            }
+            if (imageSubscribed) {
+                onOk.run();
+                return;
+            }
+        }
+        BleManager.getInstance().notify(device, SVC, CH_IMAGE, new BleNotifyCallback() {
+            @Override public void onNotifySuccess() {
+                synchronized (pending) {
+                    if (closed) return;
+                    imageSubscribed = true;
+                }
+                Log.i(TAG, "FFF3 订阅成功");
+                onOk.run();
+            }
+            @Override public void onNotifyFailure(BleException e) {
+                if (!closed) onFail.onFail("FFF3 订阅失败: " + e.getDescription());
+            }
+            @Override public void onCharacteristicChanged(byte[] data) {
+                ImagePacketListener l = imageListener;
+                if (!closed && l != null && data != null) l.onPacket(data);
+            }
+        });
+    }
+
+    public void sendImageAck(int result, FailCallback onFail) {
+        if (closed || !ready) return;
+        try {
+            BleManager.getInstance().writeNoSplit(device, SVC, CH_IMAGE, BleImageReceiver.ack(result),
+                    new BleWriteCallback() {
+                        @Override public void onWriteSuccess(int cur, int total, byte[] justWrite) {}
+                        @Override public void onWriteFailure(BleException e) {
+                            if (!closed) onFail.onFail("FFF3 应答写入失败: " + e.getDescription());
+                        }
+                    });
+        } catch (RuntimeException e) {
+            onFail.onFail("FFF3 应答写入失败: " + e.getMessage());
+        }
+    }
+
+    /** 传图期间请求更短的连接间隔；系统可能不采纳，失败不影响功能。 */
+    public void setFastLink(boolean fast) {
+        try {
+            BleManager.getInstance().requestConnectionPriority(device, fast
+                    ? android.bluetooth.BluetoothGatt.CONNECTION_PRIORITY_HIGH
+                    : android.bluetooth.BluetoothGatt.CONNECTION_PRIORITY_BALANCED);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "调整连接间隔失败: " + e.getMessage());
+        }
+    }
+
     // ───────────────────────── 收包 ─────────────────────────
 
     private void onRx(byte[] data) {
@@ -166,6 +243,13 @@ public class GlassesBleClient {
             if (closed) return;
             Log.d(TAG, String.format("RX seq=%d cmd=0x%02X type=%d len=%d",
                     f.seq, f.cmd, f.cmdType, f.payload == null ? 0 : f.payload.length));
+            FrameTap tap = frameTap;
+            if (tap != null) tap.onFrame(f);
+            if (f.cmdType == GlassesProtocol.TYPE_REQ && f.cmd == GlassesProtocol.CMD_FILE_INFO) {
+                // 协议 0x12：设备发图前可能先报文件名，须应答 0x00
+                writeRaw(GlassesProtocol.frame(f.cmd, GlassesProtocol.TYPE_RESP, new byte[]{0x00}, f.seq), null);
+                return;
+            }
             if (f.isNotify()) {
                 if (notifyListener != null) notifyListener.onNotify(f);
                 return;
@@ -328,6 +412,8 @@ public class GlassesBleClient {
             opening = false;
             notifySubscribed = false;
             notifyListener = null;
+            frameTap = null;
+            imageListener = null;
             cancelled = new ArrayList<>(pending.values());
             for (Pending p : cancelled) removePending(p);
         }

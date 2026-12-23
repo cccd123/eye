@@ -2,11 +2,15 @@ package com.clj.blesample;
 
 import android.content.Intent;
 import android.net.Uri;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -35,6 +39,9 @@ public class AIGlassesActivity extends AppCompatActivity implements View.OnClick
     private TextView status;
     private TextView trace;
     private TextView fileCount;
+    private ImageView preview;
+    private TextView previewInfo;
+    private long actionStartedAt;
     private ListView files;
     private ArrayAdapter<String> adapter;
     private boolean ready;
@@ -54,18 +61,19 @@ public class AIGlassesActivity extends AppCompatActivity implements View.OnClick
             runOnUiThread(() -> {
                 if (closed) return;
                 showState("已保存 " + file.getName() + "（" + file.length() + " 字节）");
+                if (file.getName().startsWith("ble-")) showPreview(file);
                 refreshFiles();
             });
         }
         @Override public void onFinished(int count) {
             if (closed) return;
-            showState(currentAction + "完成（" + count + " 项）；设备文件保留");
+            showState(currentAction + "完成（" + count + " 项，用时 " + elapsed() + "）；设备文件保留");
             refreshFiles();
             setActionsEnabled(ready);
         }
         @Override public void onError(String msg, Throwable error) {
             if (closed) return;
-            showState("失败：" + msg);
+            showState("失败（用时 " + elapsed() + "）：" + msg);
             setActionsEnabled(ready);
             Toast.makeText(AIGlassesActivity.this, msg, Toast.LENGTH_LONG).show();
         }
@@ -90,7 +98,12 @@ public class AIGlassesActivity extends AppCompatActivity implements View.OnClick
         trace = findViewById(R.id.tv_version_info);
         fileCount = findViewById(R.id.tv_file_count);
         files = findViewById(R.id.lv_received_files);
+        preview = findViewById(R.id.iv_ble_preview);
+        previewInfo = findViewById(R.id.tv_ble_preview);
         trace.setText("只做硬件联调：不升级固件、不删除设备文件、不调用模型。\n");
+        addAction(R.id.btn_ble_image, "测试 1：蓝牙传小图");
+        addAction(R.id.btn_record_keys, "测试 2：记录眼镜按键（60 秒）");
+        findViewById(R.id.btn_share_log).setOnClickListener(v -> shareLog());
         addAction(R.id.btn_get_version, "探测设备文件列表");
         addAction(R.id.btn_sync_time, "同步手机时间");
         addAction(R.id.btn_take_photo, "拍照（先同步时间）");
@@ -128,9 +141,14 @@ public class AIGlassesActivity extends AppCompatActivity implements View.OnClick
     @Override public void onClick(View view) {
         if (!ready || flow == null || flow.isBusy()) return;
         currentAction = ((Button) view).getText().toString();
+        actionStartedAt = SystemClock.elapsedRealtime();
         setActionsEnabled(false);
         int id = view.getId();
-        if (id == R.id.btn_sync_time) {
+        if (id == R.id.btn_ble_image) {
+            flow.testBleImage(listener);
+        } else if (id == R.id.btn_record_keys) {
+            flow.recordKeys(listener);
+        } else if (id == R.id.btn_sync_time) {
             flow.syncTime(listener);
         } else if (id == R.id.btn_take_photo) {
             flow.capture(GlassesFlow.Media.PHOTO, 0, listener);
@@ -148,6 +166,44 @@ public class AIGlassesActivity extends AppCompatActivity implements View.OnClick
             flow.captureAndFetch(GlassesFlow.Media.PHOTO, 0, listener);
         } else if (id == R.id.btn_get_version) {
             flow.probeList(listener);
+        }
+    }
+
+    private String elapsed() {
+        if (actionStartedAt == 0) return "--";
+        return String.format(Locale.US, "%.1f 秒", (SystemClock.elapsedRealtime() - actionStartedAt) / 1000f);
+    }
+
+    private void showPreview(File file) {
+        Bitmap bitmap = BitmapFactory.decodeFile(file.getPath());
+        if (bitmap == null) {
+            previewInfo.setText("图片无法解码：" + file.getName());
+        } else {
+            preview.setImageBitmap(bitmap);
+            preview.setVisibility(View.VISIBLE);
+            previewInfo.setText(bitmap.getWidth() + "×" + bitmap.getHeight() + "，"
+                    + file.length() / 1024 + " KB，" + file.getName());
+        }
+        previewInfo.setVisibility(View.VISIBLE);
+    }
+
+    /** 分享测试记录和本次经蓝牙收到的图片。 */
+    private void shareLog() {
+        if (flow == null) return;
+        ArrayList<Uri> uris = new ArrayList<>();
+        List<File> shared = new ArrayList<>();
+        shared.add(flow.logFile());
+        shared.addAll(flow.bleImages());
+        try {
+            for (File file : shared) {
+                if (file.exists()) uris.add(FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", file));
+            }
+            Intent send = new Intent(Intent.ACTION_SEND_MULTIPLE).setType("*/*")
+                    .putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(send, "发送测试记录"));
+        } catch (Exception error) {
+            Toast.makeText(this, "无法分享：" + error.getMessage(), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -192,7 +248,9 @@ public class AIGlassesActivity extends AppCompatActivity implements View.OnClick
         File file = new File(saveDirectory(), name);
         String lower = name.toLowerCase(Locale.ROOT);
         String mime = lower.matches(".*\\.(jpg|jpeg|png)$") ? "image/*"
-                : lower.matches(".*\\.(mp4|avi|mov|ts)$") ? "video/*" : "audio/*";
+                : lower.matches(".*\\.(mp4|avi|mov|ts)$") ? "video/*"
+                : lower.endsWith(".txt") ? "text/plain"
+                : lower.endsWith(".bin") ? "*/*" : "audio/*";
         try {
             Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", file);
             startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)

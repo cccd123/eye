@@ -32,6 +32,7 @@ public final class GlassesProtocol {
     // 控制
     public static final int CMD_GET_INFO      = 0x10;
     public static final int CMD_REPORT        = 0x11;
+    public static final int CMD_FILE_INFO     = 0x12;   // 设备 → App 的请求，App 须应答
     public static final int CMD_SET_TIME      = 0x2F;
     public static final int CMD_PHOTO         = 0x30;
     public static final int CMD_VIDEO         = 0x31;
@@ -55,6 +56,7 @@ public final class GlassesProtocol {
     public static final int INFO_WIFI_MODE     = 0x16;
     public static final int INFO_FILE_COUNT    = 0x17;
     public static final int INFO_STORAGE       = 0x18;
+    public static final int INFO_AI_SUPPORT    = 0x19;
     public static final int INFO_VERSION       = 0x20;
 
     // 0x11 上报项（协议 表74）——注意 0x01 是电量，不是 SSID！
@@ -187,6 +189,16 @@ public final class GlassesProtocol {
 
     public static byte[] aiPhoto() {
         return frame(CMD_AI_PHOTO, TYPE_REQ, null);
+    }
+
+    /**
+     * 0x33 识图拍照 + 指定分辨率，图片经 FFF3 返回。
+     * @param valueBytes 宽高字段长度：文档 0x33 表写 4 字节，0x30 的示例用 2 字节，两种都要能试
+     */
+    public static byte[] aiPhoto(int width, int height, int valueBytes) {
+        return frame(CMD_AI_PHOTO, TYPE_REQ, valueBytes == 4
+                ? concat(tlvU32(0x01, width), tlvU32(0x02, height))
+                : concat(tlvU16(0x01, width), tlvU16(0x02, height)));
     }
 
     public static byte[] wifiSwitch(boolean on) {

@@ -91,7 +91,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="版本信息"
+                        android:text="运行信息"
                         android:textColor="@color/colorPrimary"
                         android:textSize="16sp"
                         android:textStyle="bold"
@@ -129,6 +129,53 @@
                         android:textSize="16sp"
                         android:textStyle="bold"
                         android:layout_marginBottom="16dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_ble_image"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="测试 1：蓝牙传小图"
+                        android:textAllCaps="false"
+                        app:cornerRadius="8dp"
+                        android:layout_marginBottom="12dp"
+                        style="@style/Widget.MaterialComponents.Button" />
+
+                    <ImageView
+                        android:id="@+id/iv_ble_preview"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:adjustViewBounds="true"
+                        android:contentDescription="蓝牙收到的图片"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/tv_ble_preview"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="13sp"
+                        android:layout_marginBottom="12dp"
+                        android:visibility="gone" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_record_keys"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="测试 2：记录眼镜按键（60 秒）"
+                        android:textAllCaps="false"
+                        app:cornerRadius="8dp"
+                        android:layout_marginBottom="12dp"
+                        style="@style/Widget.MaterialComponents.Button" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_share_log"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="发送测试记录"
+                        android:textAllCaps="false"
+                        app:cornerRadius="8dp"
+                        android:layout_marginBottom="12dp"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_get_version"

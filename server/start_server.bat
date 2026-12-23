@@ -47,6 +47,7 @@ echo 第一次运行，正在给这个环境安装新增的包（语音识别等
 
 :run
 set HF_ENDPOINT=https://hf-mirror.com
+set MUSEUM_ASR_MODEL=D:\MuseumGlasses\data\models\faster-whisper-small
 "!PY!" run.py
 pause
 exit /b

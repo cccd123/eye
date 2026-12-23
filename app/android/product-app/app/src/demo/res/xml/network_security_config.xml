@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  演示版（demo）：本地后端是电脑上的 http://<局域网IP>:8000，IP 在设置页填写、构建时未知，
+  所以演示版整体允许明文。只用于本地演示和开发，正式版使用 src/main 下的严格配置。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

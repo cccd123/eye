@@ -159,7 +159,10 @@ class RealEngine(_Base):
                                  include=["metadatas", "distances"])
         votes, scores = Counter(), {}
         for meta, dist in zip(res["metadatas"][0], res["distances"][0]):
-            name, sim = meta["artifact_name"], 1 - dist
+            # 该 collection 的 hnsw.space = l2，且向量已 L2 归一化：
+            # 返回的 dist 是平方欧氏距离 d² = 2 - 2·cos，所以 cos = 1 - d²/2。
+            # 原来写 1 - dist 会把相似度系统性压低（0.73 被算成 0.46），导致永远认不出。
+            name, sim = meta["artifact_name"], 1 - dist / 2.0
             votes[name] += 1
             scores[name] = max(scores.get(name, 0), sim)
         if not votes:

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 自适应图标前景：简化的展柜轮廓 + 一道古铜色横线，不使用机器人或 AI 元素 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- 门楣 -->
+    <path
+        android:fillColor="#FF1F1D1A"
+        android:pathData="M34,38 L54,28 L74,38 Z" />
+    <!-- 三根立柱 -->
+    <path
+        android:fillColor="#FF1F1D1A"
+        android:pathData="M38,42 h5 v26 h-5 z M51.5,42 h5 v26 h-5 z M65,42 h5 v26 h-5 z" />
+    <!-- 古铜基座 -->
+    <path
+        android:fillColor="#FF8C6B45"
+        android:pathData="M33,72 h42 v4 h-42 z" />
+</vector>

@@ -1,11 +1,13 @@
-# 正式产品 Android App（规划说明）
+# 正式产品 Android App
 
-**本目录仅保留规划说明，不包含 Android 工程；当前不创建产品 App 代码、Gradle 工程或资源。**
+**本目录是已落地的正式产品 App 工程（Kotlin + Compose），不是规划稿。** 已编译出 APK，并在真机（华为 ELS-AN00 / Android 12）跑通端到端链路：拍照 → BLE 控制 → 设备热点 → HTTP 取回 → 上传后端 → 识别 → 讲解 → 语音追问。
+
+工程现状、构建命令与已知限制见文末。
 
 ## 与现有联调工程的关系
 
 - 现有 `app/android/android-app/` 是由厂家 FastBle demo 改造的**硬件联调工具**，用于验证 JL7018 ↔ BLE ↔ V821 热点/HTTP 取文件链路与抓取设备媒体，不是正式产品 App。
-- 正式产品 App 将来独立开发，**不继承**联调工具的项目结构、UI、页面设计、按钮流程或业务设计；不要把联调工程直接改名为产品工程作为起点。
+- 产品 App 已是独立工程（本目录），**不继承**联调工具的项目结构、UI、页面设计、按钮流程或业务设计；联调工程只作协议参照，不要把联调工程直接改名为产品工程作为起点。
 - 只参考联调工程中四个核心协议类及其已验证结论：
   - `GlassesProtocol`（帧/TLV/命令构造）
   - `GlassesBleClient`（订阅、MTU、分包重组、Cmd+Seq 配对与重试）
@@ -21,3 +23,23 @@
 - 正式产品设计需补齐：用户/设备鉴权与数据隔离、可信 HTTPS 证书分发、隐私与留存策略、文件管理/删除确认、异常恢复等；当前后端接口没有完整鉴权，不能直接暴露公网。
 - 安全要求：BLE 与 AP 参数不写死历史测试密码；只允许连接确认的眼镜热点地址（联调环境为 `192.168.31.1`）并限制明文范围；凭据不进源码/日志。
 - 开发环境约束（后续正式立项时）：不擅自升级当前联调工程的 Gradle/AGP/依赖；正式工程版本策略单独评审。
+
+## 工程现状（2026-12-23）
+
+- 包名 `com.museumglasses.guide.demo`（namespace / applicationId `com.museumglasses.guide`）；minSdk 29、compileSdk 35、targetSdk 35；AGP 8.7.3、Kotlin 2.0.21、Gradle 8.14.3。
+- 源码在 `app/src/main/java/com/museumglasses/guide/`：
+  - `data/` 后端客户端、展品仓库、讲解服务、历史、数据模型、设置；
+  - `glasses/` BLE 客户端与协议、AP 下载、拍照会话、凭据与媒体配置；
+  - `ui/screens/` 首页、拍照、浏览、展品、历史、配对、设置；
+  - `test/java/.../glasses/RealDeviceSamplesTest.java` 真机样本用例。
+- 构建（**必须给独立 Gradle 主目录**，否则会撞全局 `init.d/mirrors.init.gradle` 与本工程的 `RepositoriesMode.FAIL_ON_PROJECT_REPOS`）：
+
+```powershell
+$env:GRADLE_USER_HOME="D:\_gradle_home"
+cd D:\MuseumGlasses\app\android\product-app
+.\gradlew.bat assembleDemoDebug --no-daemon
+```
+
+- 产物 `app/build/outputs/apk/demo/debug/app-demo-debug.apk`。flavor 为 `backend`，分 `demo`（默认 `http://192.168.1.10:8000`，可在设置页修改）与 `prod`。
+- 已知限制：无取景框，构图只能盲拍；每轮「拍照 → 开热点 → 连 AP → 下载 → 切回网络」约 15–25 秒；第一版无后台保活，取回期间必须留在前台；后端无用户/设备鉴权，仅限受控网络使用。
+- 详情与四个真因见 [logs/README.md](../../../logs/README.md) 与 [docs/TROUBLESHOOTING.md](../../../docs/TROUBLESHOOTING.md)。

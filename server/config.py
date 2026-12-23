@@ -132,8 +132,8 @@ def _load_llm_api():
 
 LLM_API = _load_llm_api()
 
-CONFIDENCE_THRESHOLD = float(os.environ.get("MUSEUM_GATEWAY_CONF" if BACKEND == "gateway" else "MUSEUM_CONF", "0.85" if BACKEND == "gateway" else "0.75"))
-GUESS_THRESHOLD = float(os.environ.get("MUSEUM_GATEWAY_GUESS" if BACKEND == "gateway" else "MUSEUM_GUESS", "0.65" if BACKEND == "gateway" else "0.55"))   # 介于两者之间：给出「可能是…」让用户确认
+CONFIDENCE_THRESHOLD = float(os.environ.get("MUSEUM_GATEWAY_CONF" if BACKEND == "gateway" else "MUSEUM_CONF", "0.85" if BACKEND == "gateway" else "0.68"))
+GUESS_THRESHOLD = float(os.environ.get("MUSEUM_GATEWAY_GUESS" if BACKEND == "gateway" else "MUSEUM_GUESS", "0.65" if BACKEND == "gateway" else "0.50"))   # 介于两者之间：给出「可能是…」让用户确认
 CACHE_KEEP = 200          # audio_cache / captures 各保留最近多少个文件
 HISTORY_KEEP = 50         # APP 里显示的历史条数
 

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  正式版（prod）：后端只允许 HTTPS。
+  明文只放行眼镜热点地址。该地址现在来自设备 0x11 上报的 SDP，实测为 192.168.31.1；
+  若某版固件 SDP 给出其他地址，需要把新地址加到这里（network_security_config 不支持网段写法）。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">192.168.31.1</domain>
+    </domain-config>
+</network-security-config>
